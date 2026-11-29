@@ -6,6 +6,13 @@
   become: false
   no_log: true
 
+- name: Read the workspace authentication secrets from OpenBao
+  ansible.builtin.set_fact:
+    edge_workspace_auth_secrets: "{{ lookup('community.hashi_vault.vault_kv2_get', edge_workspace_auth_secrets_path, engine_mount_point='kv').secret }}"
+  delegate_to: localhost
+  become: false
+  no_log: true
+
 - name: Create the project directories
   ansible.builtin.file:
     path: "{{ item }}"
@@ -18,6 +25,46 @@
     - "{{ edge_dir }}/ca-dist"
     - "{{ edge_dir }}/ca-dist/qr"
     - "{{ edge_dir }}/ca-dist/download"
+    - "{{ edge_dir }}/workspace-client"
+
+- name: Issue or renew the workspace client certificate
+  ansible.builtin.include_role:
+    name: service_cert
+  vars:
+    service_cert_dir: "{{ edge_dir }}/workspace-client"
+    service_cert_name: "{{ edge_workspace_client_name }}"
+    service_cert_pki_role: "{{ edge_workspace_client_role }}"
+    service_cert_owner: root
+    service_cert_client: true
+
+# Compose compares this public checksum on each run, including a retry after a failed recreation.
+- name: Read the workspace client certificate checksum
+  ansible.builtin.stat:
+    path: "{{ edge_dir }}/workspace-client/tls.crt"
+    checksum_algorithm: sha256
+  register: edge_workspace_certificate
+
+- name: Write the base Caddyfile
+  ansible.builtin.template:
+    src: Caddyfile.j2
+    dest: "{{ edge_dir }}/Caddyfile"
+    owner: root
+    group: root
+    mode: "0644"
+  register: edge_caddyfile
+
+- name: Write the workspace authentication environment
+  ansible.builtin.copy:
+    content: |
+      POCKETID_WORKSPACE_CLIENT_ID={{ edge_workspace_auth_secrets.client_id }}
+      POCKETID_WORKSPACE_CLIENT_SECRET={{ edge_workspace_auth_secrets.client_secret }}
+      CADDY_AUTH_JWT_KEY={{ edge_workspace_auth_secrets.caddy_auth_jwt_key }}
+    dest: "{{ edge_dir }}/workspace-auth.env"
+    owner: root
+    group: root
+    mode: "0600"
+  no_log: true
+  diff: false
 
 - name: Copy the CA page
   ansible.builtin.copy:
@@ -99,7 +146,7 @@
   community.docker.docker_compose_v2:
     project_src: "{{ edge_dir }}"
     state: present
-    # Recreate when the Corefile or an env file changes; compose only notices changes to compose.yml.
+    # The Corefile is mounted separately and may change without a change to the Compose service.
     recreate: "{{ 'always' if (edge_corefile is changed or edge_env is changed) else 'auto' }}"
 
 # A new token recreates only the tunnels, not the rest of the edge. A restart isn't enough: the container keeps the

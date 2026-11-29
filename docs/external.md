@@ -19,15 +19,15 @@ homelab's data live.
 | root | auth `oidc` | Sign-in with Pocket ID (`bao login -method=oidc`) |
 | `wyrwood` | `kv` (v2) | Secrets and installation identifiers, below |
 | `wyrwood` | `transit` | Signing keys that never leave OpenBao, such as `homelab-ansible` (the `ansible` account's SSH key), `gh-app-homelab-runner` and each workspace's Deck identity, `deck-<workspace>` (`deck-client.fish`) |
-| `wyrwood` | `pki_services` | Homelab Services Intermediate CA, name-constrained to `.internal`. Role `homelab-services`: `*.internal`, EC P-256, 30 days, no IP SANs. Role `service_cert` issues from it |
+| `wyrwood` | `pki_services` | Homelab Services Intermediate CA, name-constrained to `.internal`. Role `homelab-services` issues server certificates for `*.internal`. Role `edge-workspace-client` issues the `edge.homelab.internal` client certificate. Both use EC P-256, 30 days, and DNS SANs |
 
 ### Policies
 
 | Namespace | Policy | Grants |
 | --- | --- | --- |
-| root | `homelab-ansible` | Read `wyrwood/kv/data/homelab/*`; issue from `wyrwood/pki_services/issue/homelab-services`. Given to the operator's OIDC identity, for workstation runs |
+| root | `homelab-ansible` | Read `wyrwood/kv/data/homelab/*`; issue from `wyrwood/pki_services/issue/homelab-services` and `wyrwood/pki_services/issue/edge-workspace-client`. Given to the operator's OIDC identity, for workstation runs |
 | root | `ssh-user` | Sign SSH user certificates. Given with the OIDC login |
-| `wyrwood` | `homelab-runner` | The Actions runner's binding; includes issuing from `pki_services/issue/homelab-services` |
+| `wyrwood` | `homelab-runner` | The Actions runner's binding; includes issuing from `pki_services/issue/homelab-services` and `pki_services/issue/edge-workspace-client` |
 | `wyrwood` | Wyrwood policy `homelab-agent` | Read `transit/keys/homelab-agent` and update `transit/sign/homelab-agent`; offers the `homelab-agent` SSH identity. Selected only by `devcontainer-homelab` on tinomen-dev |
 
 Policies in `wyrwood` that Wyrwood bindings use are edited in Wyrwood's interface, not with `bao policy write`.
@@ -43,6 +43,7 @@ Policies in `wyrwood` that Wyrwood bindings use are edited in Wyrwood's interfac
 | `homelab/clickhouse/<user>` | `password` | `clickhouse`, `otel_gateway` (`otel`), `grafana` (`reader`) |
 | `homelab/clickhouse/ssh-host` | `private_key`: ClickHouse's OpenSSH Ed25519 host key (`clickhouse-ssh-host.fish`) | `clickhouse`, when a user has `ssh_public_key` |
 | `homelab/edge` | `opnsense_api_key`, `opnsense_api_secret`, `pihole_password`, `cloudflared_<tunnel>_token` | `edge` |
+| `homelab/edge-workspace-auth` | `client_id`, `client_secret`, `caddy_auth_jwt_key` | `edge` |
 | `homelab/grafana` | `admin_password`, `secret_key`, `oidc_client_id`, `oidc_client_secret` | `grafana` |
 | `homelab/hosts/<host>/arcane` | `agent_token` | `docker_agent` |
 | `homelab/identity` | `encryption_key` | `identity` |
@@ -325,3 +326,35 @@ client IDs are installation identifiers, in OpenBao. Groups the services check: 
 The Grafana client: callback URL `https://grafana.internal/login/generic_oauth`, PKCE on, and its allowed groups are
 the people who may sign in (as Viewers, unless in a Grafana group). `scripts/openbao/grafana.fish` stores its ID and
 secret.
+
+### Workspace Proxy
+
+Complete the Pocket ID client setup, PKI role creation, and both policy grants before merging. The first Apply
+needs all three.
+
+Run `fish scripts/openbao/edge-workspace-auth.fish` to set up the confidential **Workspace Proxy** client.
+It lists the callbacks and Pocket ID groups and keeps the existing JWT signing key when you update the client
+credentials. In an OpenBao admin session, create the PKI role for edge:
+
+```fish
+bao write -address=https://openbao.internal:8200 -namespace=wyrwood pki_services/roles/edge-workspace-client \
+    allowed_domains=edge.homelab.internal allow_bare_domains=true allow_subdomains=false \
+    allow_glob_domains=false allow_wildcard_certificates=false allow_localhost=false allow_ip_sans=false \
+    server_flag=false client_flag=true key_type=ec key_bits=256 ttl=720h max_ttl=720h
+```
+
+Grant `update` on `wyrwood/pki_services/issue/edge-workspace-client` to the root namespace's `homelab-ansible`
+policy. In Wyrwood, grant the existing `homelab-runner` binding's policy `update` on
+`pki_services/issue/edge-workspace-client` and confirm it can read `kv/data/homelab/edge-workspace-auth`.
+
+Apply checks the edge certificate daily and replaces it with ten days left. The certificate, private key and
+portal credentials are stored on the edge host so Caddy can start while OpenBao and Pocket ID are coming up.
+Caddy retries its initial Pocket ID discovery for about an hour. If Pocket ID was unavailable throughout that
+window, restart ingress after Pocket ID is reachable.
+
+The `workspace_dagu` import requires the workspace's mTLS listener on port 18080. Edge presents the
+`edge.homelab.internal` client certificate and uses SNI `dagu-proxy.local` with upstream server certificate
+verification disabled. The workspace must verify the client certificate and its identity before proxying to Dagu.
+Each policy requires a session issued by its own `auth.*` host. The browser sends that session cookie to services
+under the same parent domain. Anyone who can set Caddy labels on a host that edge reads can configure ingress
+and is trusted with the signing key and edge identity.

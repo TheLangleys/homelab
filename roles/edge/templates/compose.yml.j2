@@ -17,15 +17,23 @@ services:
         published: 443
         host_ip: {{ ansible_facts.default_ipv4.address }}
         protocol: udp
-    env_file: opnsense.env
+    env_file:
+      - opnsense.env
+      - workspace-auth.env
     environment:
       CADDY_INGRESS_NETWORKS: homelab
+      CADDY_DOCKER_CADDYFILE_PATH: /etc/caddy/Caddyfile
+      # Go reads the homelab CA alongside Alpine's public roots. The client chain is in a subdirectory.
+      SSL_CERT_DIR: /etc/ssl/certs:/etc/caddy
       # The local engine, and each Docker worker's read-only socket proxy on the ingress-control overlay.
       CADDY_DOCKER_SOCKETS: {{ (['unix:///var/run/docker.sock'] + edge_socket_proxies | map('regex_replace', '^(.*)$', 'tcp://socket-proxy-\\1:2375') | list) | join(',') }}
       OPNSENSE_URL: {{ edge_opnsense_url }}
       OPNSENSE_INSECURE_SKIP_VERIFY: "true"
       INGRESS_HOST_IP: {{ ansible_facts.default_ipv4.address }}
     labels:
+      # Compose recreates ingress when a bind-mounted file changes, including after a failed Apply.
+      org.thelangleys.edge.caddyfile-checksum: "{{ edge_caddyfile.checksum | default('pending') }}"
+      org.thelangleys.edge.workspace-client-sha256: "{{ edge_workspace_certificate.stat.checksum | default('pending') }}"
       caddy.on_demand_tls.ask: http://127.0.0.1:9123
       # Snippet for *.internal, *.wyrd.team and *.lan sites: certificates from the OpenBao ACME intermediate. Sites
       # add `caddy.import: openbao_tls`; sites without it use Caddy's default issuers.
@@ -43,9 +51,14 @@ services:
       caddy_1.file_server: ""
       caddy_2: http://127.0.0.1:9123
       caddy_2.respond: 200
+      # The ingress manager registers DNS from labels, including sites implemented by a base Caddyfile snippet.
+      caddy_3: "{{ edge_workspace_domains | map('regex_replace', '^', 'auth.') | join(', ') }}"
+      caddy_3.import: workspace_auth_portal
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock:ro
       - /usr/local/share/ca-certificates/homelab-root.crt:/etc/caddy/homelab-root.crt:ro
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./workspace-client:/etc/caddy/workspace-client:ro
       - ./ca-dist:/srv/ca:ro
       - {{ edge_data }}/caddy/data:/data
       - {{ edge_data }}/caddy/config:/config

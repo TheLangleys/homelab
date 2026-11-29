@@ -16,6 +16,16 @@ edge_cloudflared_version: 2026.11.0
 # OPNsense API key and secret, the Pi-hole web password, and each tunnel's token: opnsense_api_key,
 # opnsense_api_secret, pihole_password, cloudflared_<name>_token.
 edge_secrets_path: homelab/edge
+# Pocket ID client credentials and the persistent portal signing key.
+edge_workspace_auth_secrets_path: homelab/edge-workspace-auth
+edge_workspace_domains:
+  wyrd.internal: wyrd_users
+  boblangley.internal: boblangley_users
+  thelangleys.internal: thelangleys_users
+  iradesa.internal: iradesa_users
+
+edge_workspace_client_name: edge.homelab.internal
+edge_workspace_client_role: edge-workspace-client
 
 # Cloudflare tunnels, one per Cloudflare account. Remotely managed: each tunnel's public hostnames are set in the
 # Cloudflare dashboard, and cloudflared here only runs it with its token.

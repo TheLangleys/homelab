@@ -1,5 +1,5 @@
 # Applies deployment changes on the self-hosted runner.
-# Automatic runs come from pushes to main that change deployment inputs. Operators can also run Apply by hand.
+# Pushes to main apply deployment changes. A daily run checks the edge client certificate.
 # Keep pull_request and pull_request_target off this workflow. A pull request from a fork must not run code on a
 # runner that can reach every host.
 name: Apply
@@ -17,6 +17,8 @@ on:
       - 'group_vars/**'
       - 'host_vars/**'
       - 'roles/**'
+  schedule:
+    - cron: '23 11 * * *'
   workflow_dispatch:
     inputs:
       preview:
@@ -30,6 +32,8 @@ permissions:
 concurrency:
   group: apply
   cancel-in-progress: false
+  # Let a scheduled certificate check queue behind a full deployment.
+  queue: max
 
 jobs:
   apply:
@@ -50,4 +54,5 @@ jobs:
           -e ansible_user=ansible
           -e ansible_hashi_vault_url=http://127.0.0.1:8200
           -e ansible_hashi_vault_auth_method=none
+          ${{ github.event_name == 'schedule' && '--limit edge --tags edge' || '' }}
           ${{ (github.event_name == 'workflow_dispatch' && inputs.preview) && '--check --diff' || '' }}

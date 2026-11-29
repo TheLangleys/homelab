@@ -1,10 +1,21 @@
 ---
-# Renew when the certificate is missing, names another host, or expires within service_cert_renew_days.
-# Two calls: given both options, openssl stops after -checkend and never checks the host.
+# Renew if the certificate is missing, expiring, mismatched with its key, or has the wrong identity.
 - name: Check the certificate for {{ service_cert_name }}
-  ansible.builtin.shell: >-
-    openssl x509 -noout -in {{ service_cert_dir }}/tls.crt -checkend {{ service_cert_renew_days * 86400 }}
-    && openssl x509 -noout -in {{ service_cert_dir }}/tls.crt -checkhost {{ service_cert_name }}
+  ansible.builtin.shell: |
+    set -e
+    cert={{ (service_cert_dir ~ '/tls.crt') | quote }}
+    key={{ (service_cert_dir ~ '/tls.key') | quote }}
+    openssl x509 -noout -in "$cert" -checkend {{ service_cert_renew_days * 86400 }}
+    openssl x509 -noout -in "$cert" -checkhost {{ service_cert_name | quote }}
+    cert_public_key=$(openssl x509 -noout -in "$cert" -pubkey)
+    key_public_key=$(openssl pkey -in "$key" -pubout)
+    test "$cert_public_key" = "$key_public_key"
+    {% if service_cert_client %}
+    openssl x509 -noout -in "$cert" -ext subjectAltName | sed 's/^[[:space:]]*//' | grep -Fx {{ ('DNS:' ~ service_cert_name) | quote }}
+    openssl x509 -noout -in "$cert" -ext extendedKeyUsage | sed 's/^[[:space:]]*//' | grep -Fx 'TLS Web Client Authentication'
+    {% endif %}
+  environment:
+    LC_ALL: C
   register: service_cert_check
   changed_when: false
   failed_when: false
@@ -19,6 +30,8 @@
     engine_mount_point: "{{ service_cert_pki_mount }}"
     role_name: "{{ service_cert_pki_role }}"
     common_name: "{{ service_cert_name }}"
+    alt_names: "{{ [service_cert_name] if service_cert_client else [] }}"
+    exclude_cn_from_sans: "{{ service_cert_client }}"
     ttl: "{{ service_cert_ttl }}"
   register: service_cert_issued
   delegate_to: localhost
