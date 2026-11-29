@@ -32,6 +32,8 @@ permissions:
 concurrency:
   group: apply
   cancel-in-progress: false
+  # Let a scheduled certificate check queue behind a full deployment.
+  queue: max
 
 jobs:
   apply:

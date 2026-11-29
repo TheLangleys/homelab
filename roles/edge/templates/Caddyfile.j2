@@ -43,7 +43,11 @@
 			set access_token cookie name __Secure-WORKSPACE_AUTH_ACCESS_TOKEN
 			set token sources cookie
 			enable strip token
-			allow roles {{ policy }}
+			acl rule {
+				match roles {{ policy }}
+				exact match iss https://auth.{{ domain }}/oauth2/pocketid/
+				allow stop
+			}
 		}
 {% endfor %}
 	}
@@ -55,9 +59,20 @@
 }
 
 (workspace_dagu) {
+	# Resolve the policy at adaptation time so a typo only drops the site that imports it.
+	import workspace_dagu_policy_{args[0]} {args[1]}
+}
+{% for policy in edge_workspace_domains.values() %}
+
+(workspace_dagu_policy_{{ policy }}) {
 	import openbao_tls
-	authorize with {args[0]}
-	reverse_proxy {args[1]} {
+	authorize with {{ policy }}
+	import workspace_dagu_proxy {args[0]}
+}
+{% endfor %}
+
+(workspace_dagu_proxy) {
+	reverse_proxy {args[0]} {
 		header_up Host dagu-proxy.local
 		header_up X-Forwarded-Host {http.request.host}
 		transport http {

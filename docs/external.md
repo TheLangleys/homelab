@@ -329,11 +329,12 @@ secret.
 
 ### Workspace Proxy
 
-Before merging the edge configuration, run
-`fish scripts/openbao/edge-workspace-auth.fish`. It lists the callbacks and Pocket ID groups for the confidential
-**Workspace Proxy** client and keeps the existing JWT signing key when you update the client credentials.
+Complete the Pocket ID client setup, PKI role creation, and both policy grants before merging. The first Apply
+needs all three.
 
-In an OpenBao admin session, create the PKI role for edge:
+Run `fish scripts/openbao/edge-workspace-auth.fish` to set up the confidential **Workspace Proxy** client.
+It lists the callbacks and Pocket ID groups and keeps the existing JWT signing key when you update the client
+credentials. In an OpenBao admin session, create the PKI role for edge:
 
 ```fish
 bao write -address=https://openbao.internal:8200 -namespace=wyrwood pki_services/roles/edge-workspace-client \
@@ -354,3 +355,6 @@ window, restart ingress after Pocket ID is reachable.
 The `workspace_dagu` import requires the workspace's mTLS listener on port 18080. Edge presents the
 `edge.homelab.internal` client certificate and uses SNI `dagu-proxy.local` with upstream server certificate
 verification disabled. The workspace must verify the client certificate and its identity before proxying to Dagu.
+Each policy requires a session issued by its own `auth.*` host. The browser sends that session cookie to services
+under the same parent domain. Anyone who can set Caddy labels on a host that edge reads can configure ingress
+and is trusted with the signing key and edge identity.
