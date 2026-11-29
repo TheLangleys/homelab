@@ -1,0 +1,70 @@
+# Managed by Ansible (homelab repo, role edge).
+{
+	log default {
+		exclude security
+	}
+	log workspace_auth {
+		include security
+		level WARN
+	}
+	security {
+		oauth identity provider pocketid {
+			driver generic
+			realm pocketid
+			client_id {env.POCKETID_WORKSPACE_CLIENT_ID}
+			client_secret {env.POCKETID_WORKSPACE_CLIENT_SECRET}
+			base_auth_url https://pocketid.internal
+			metadata_url https://pocketid.internal/.well-known/openid-configuration
+			issuer https://pocketid.internal
+			scopes openid profile email groups
+			user_info_fields groups
+			# Discover Pocket ID in the background because it is itself routed through edge.
+			delay start 1
+			retry attempts 360
+			retry interval 10
+		}
+
+		authentication portal workspaces {
+			enable identity provider pocketid
+			crypto key sign-verify {env.CADDY_AUTH_JWT_KEY}
+			cookie prefix __Secure-WORKSPACE_AUTH
+			cookie path /
+{% for domain in edge_workspace_domains %}
+			cookie domain {{ domain }}
+			trust login redirect uri domain regex ^workflows[.]([a-z0-9-]+[.])*{{ domain | replace('.', '[.]') }}$ path prefix /
+{% endfor %}
+		}
+{% for domain, policy in edge_workspace_domains.items() %}
+
+		authorization policy {{ policy }} {
+			set auth url https://auth.{{ domain }}/oauth2/pocketid
+			crypto key verify {env.CADDY_AUTH_JWT_KEY}
+			set session_id cookie name __Secure-WORKSPACE_AUTH_SESSION_ID
+			set access_token cookie name __Secure-WORKSPACE_AUTH_ACCESS_TOKEN
+			set token sources cookie
+			enable strip token
+			allow roles {{ policy }}
+		}
+{% endfor %}
+	}
+}
+
+(workspace_auth_portal) {
+	import openbao_tls
+	authenticate with workspaces
+}
+
+(workspace_dagu) {
+	import openbao_tls
+	authorize with {args[0]}
+	reverse_proxy {args[1]} {
+		header_up Host dagu-proxy.local
+		header_up X-Forwarded-Host {http.request.host}
+		transport http {
+			tls
+			tls_insecure_skip_verify
+			tls_server_name dagu-proxy.local
+			tls_client_auth /etc/caddy/workspace-client/tls.crt /etc/caddy/workspace-client/tls.key
+		}
+	}
+}
