@@ -1,7 +1,7 @@
 # Managed by Ansible (homelab repo, role edge).
 services:
   homelab-ingress-manager:
-    image: ghcr.io/boblangley/homelab-ingress-manager:{{ edge_ingress_version }}
+    image: ghcr.io/thelangleys/homelab-ingress-manager:{{ edge_ingress_version }}
     container_name: homelab-ingress-manager
     restart: unless-stopped
     ports:
