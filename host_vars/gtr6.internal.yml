@@ -11,3 +11,6 @@ menagerie_github_apps:
   - name: wyrd-automation
     id_key: wyrd_automation_app_id
     transit_key: gh-app-wyrd-automation
+  - name: iradesa-automation
+    id_key: iradesa_automation_app_id
+    transit_key: gh-app-iradesa-automation
