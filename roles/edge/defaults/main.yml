@@ -31,6 +31,7 @@ edge_workspace_client_role: edge-workspace-client
 # Cloudflare dashboard, and cloudflared here only runs it with its token.
 edge_tunnels:
   - wyrd
+  - langley
 
 # Hosts whose Docker engine Caddy reads labels from, through each host's read-only socket proxy (role docker_agent).
 edge_socket_proxies: []
