@@ -59,7 +59,7 @@ Policies in `wyrwood` that Wyrwood bindings use are edited in Wyrwood's interfac
 | `homelab/runner` | `app_id`, `app_login` | the runner's entrypoint |
 | `homelab/trowel/github/<owner>` | `webhook_secret` | Trowel, through Wyrwood |
 | `homelab/wyrd` | `wyrwood_role_id`, `wyrwood_client_id`, `xolotl_client_id` | `wyrd` |
-| `deck/bots/<bot>` | `token`: the Discord bot's token, stored by hand (`WyrdBot` and `dev-notif`) | Deck, through Wyrwood |
+| `deck/bots/<bot>` | `token`: the Discord bot's token, stored by hand (`WyrdBot` for `wyrdbot`, and `dev-notif`) | Deck, through Wyrwood |
 | `xolotl/nats` | `creds` | Xolotl, which reads its own `xolotl/` prefix |
 | `workspace/ntfy` | `topic`, `url`, `token` | the workspaces' Dagu |
 | `workspace/seek` | `token`: the workspaces' Seek client token, also an entry in `homelab/seek` `SEEK_SERVER_TOKEN` | the workspaces, through Wyrwood (policy `workspace`) |
