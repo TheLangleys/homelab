@@ -59,7 +59,7 @@ Policies in `wyrwood` that Wyrwood bindings use are edited in Wyrwood's interfac
 | `homelab/runner` | `app_id`, `app_login` | the runner's entrypoint |
 | `homelab/trowel/github/<owner>` | `webhook_secret` | Trowel, through Wyrwood |
 | `homelab/wyrd` | `wyrwood_role_id`, `wyrwood_client_id`, `xolotl_client_id` | `wyrd` |
-| `deck/bots/<bot>` | `token`: the Discord bot's token, stored by hand (`WyrdBot`, named `wyrdbot` in Deck's config) | Deck, through Wyrwood |
+| `deck/bots/<bot>` | `token`: the Discord bot's token, stored by hand (`WyrdBot` and `dev-notif`) | Deck, through Wyrwood |
 | `xolotl/nats` | `creds` | Xolotl, which reads its own `xolotl/` prefix |
 | `workspace/ntfy` | `topic`, `url`, `token` | the workspaces' Dagu |
 | `workspace/seek` | `token`: the workspaces' Seek client token, also an entry in `homelab/seek` `SEEK_SERVER_TOKEN` | the workspaces, through Wyrwood (policy `workspace`) |
@@ -214,8 +214,8 @@ Streams and consumers are declared in `host_vars` and kept by role `nats`, excep
 
 ## Deck
 
-Role `deck` runs the service on wtr-pro as `deck.internal:2222` (SSH, on the overlay). Bot `wyrdbot` is a Discord
-application with the Message Content intent, installed in each server with the `bot` scope; in each granted
+Role `deck` runs the service on wtr-pro as `deck.internal:2222` (SSH, on the overlay). Each bot is a Discord
+application with the Message Content intent, installed in each granted server with the `bot` scope. In each granted
 channel it needs View Channel, Send Messages, Send Messages in Threads, Create Public Threads, Create Polls, Embed
 Links, Attach Files and Read Message History: permissions integer `563259191184384` in the install link
 `https://discord.com/oauth2/authorize?client_id=<application id>&scope=bot&permissions=563259191184384`. A key's

@@ -89,10 +89,12 @@ wyrwood_access_groups:
 trowel_github_orgs:
   - wyrd-company
 
-# Deck's Discord bots. The token was stored by hand at deck/bots/WyrdBot (mount kv, namespace wyrwood).
+# Deck's Discord bot tokens are in mount kv, namespace wyrwood.
 deck_bots:
   - name: wyrdbot
     token: {path: deck/bots/WyrdBot, field: token}
+  - name: dev-notif
+    token: {path: deck/bots/dev-notif, field: token}
 
 # Deck's clients: one entry per workspace, from scripts/openbao/deck-client.fish, with its grants.
 deck_keys:
@@ -112,6 +114,13 @@ deck_keys:
         channels:
           - "1572630018822115539" # text
           - "1569972914604740680" # forum
+  - name: iradesa
+    public_key: ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIP5oDR33880jlT2/BhD4HtNr6hizUehZrwJIOBPtVLzt deck:deck-iradesa
+    grants:
+      - bot: dev-notif
+        server: "1400951498644656279"
+        channels:
+          - "1572754378807451818"
   - name: kaizen
     public_key: ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIL4XBN5UemDl6RQ1KGMd++1QNSUcL0w0oOI5OMrPHvCA deck:deck-kaizen
     grants:
