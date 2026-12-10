@@ -1,6 +1,6 @@
 -- Managed by Ansible (homelab repo, role clickhouse).
--- From Xolotl's NATS export guide (docs/user/nats-export.md, 0.6.1). Each statement is skipped when its object exists;
--- changing a table follows the guide's "Changing the table".
+-- From Xolotl's NATS export guide (docs/user/nats-export.md, 0.8.0): export.nats.schema = 2. Each statement is skipped
+-- when its object exists. xolotl-upgrade.sql brings tables made for schema 1 to this one first.
 CREATE DATABASE IF NOT EXISTS xolotl;
 
 CREATE TABLE IF NOT EXISTS xolotl.exchanges (
@@ -32,15 +32,57 @@ CREATE TABLE IF NOT EXISTS xolotl.exchanges (
     stop_reason LowCardinality(String),
     error String,
     request String CODEC(ZSTD(3)),
-    request_truncated Bool,
+    request_encoding LowCardinality(String),
     response String CODEC(ZSTD(3)),
-    response_truncated Bool,
+    response_encoding LowCardinality(String),
     output String CODEC(ZSTD(3)),
     output_text String CODEC(ZSTD(3))
 )
 ENGINE = ReplacingMergeTree
 PARTITION BY toYYYYMM(started_at)
 ORDER BY (client_id, session_key, started_at, id);
+
+-- A row larger than a message arrives as parts, kept here until a query joins them.
+CREATE TABLE IF NOT EXISTS xolotl.exchange_parts (
+    id UUID,
+    started_at DateTime64(3, 'UTC'),
+    finished_at DateTime64(3, 'UTC'),
+    trace_id String,
+    client_id LowCardinality(String),
+    session_key String,
+    session_source LowCardinality(String),
+    provider LowCardinality(String),
+    account_id LowCardinality(String),
+    account_kind LowCardinality(String),
+    model LowCardinality(String),
+    upstream_model LowCardinality(String),
+    client_endpoint LowCardinality(String),
+    endpoint LowCardinality(String),
+    status UInt16,
+    latency_ms UInt64,
+    streamed Bool,
+    input_tokens Nullable(Int64),
+    output_tokens Nullable(Int64),
+    cached_tokens Nullable(Int64),
+    cache_write_tokens Nullable(Int64),
+    context_tokens Nullable(Int64),
+    context_window Nullable(Int64),
+    cost Nullable(Float64),
+    tool_calls Array(LowCardinality(String)),
+    stop_reason LowCardinality(String),
+    error String,
+    request String CODEC(ZSTD(3)),
+    request_encoding LowCardinality(String),
+    response String CODEC(ZSTD(3)),
+    response_encoding LowCardinality(String),
+    output String CODEC(ZSTD(3)),
+    output_text String CODEC(ZSTD(3)),
+    part UInt32,
+    parts UInt32
+)
+ENGINE = ReplacingMergeTree
+PARTITION BY toYYYYMM(started_at)
+ORDER BY (id, parts, part);
 
 CREATE TABLE IF NOT EXISTS xolotl.exchanges_queue (
     id UUID,
@@ -71,11 +113,13 @@ CREATE TABLE IF NOT EXISTS xolotl.exchanges_queue (
     stop_reason String,
     error String,
     request String,
-    request_truncated Bool,
+    request_encoding String,
     response String,
-    response_truncated Bool,
+    response_encoding String,
     output String,
-    output_text String
+    output_text String,
+    part UInt32,
+    parts UInt32
 )
 ENGINE = NATS SETTINGS
     nats_url = '{{ clickhouse_nats_url }}',
@@ -90,7 +134,89 @@ ENGINE = NATS SETTINGS
     nats_handle_error_mode = 'stream';
 
 CREATE MATERIALIZED VIEW IF NOT EXISTS xolotl.exchanges_mv TO xolotl.exchanges AS
-SELECT * FROM xolotl.exchanges_queue WHERE _error IS NULL;
+SELECT * EXCEPT (part, parts) FROM xolotl.exchanges_queue WHERE _error IS NULL AND parts = 0;
+
+CREATE MATERIALIZED VIEW IF NOT EXISTS xolotl.exchange_parts_mv TO xolotl.exchange_parts AS
+SELECT * FROM xolotl.exchanges_queue WHERE _error IS NULL AND parts > 0;
+
+-- Every row, whole: the rows that fit a message, and the rows joined from their parts.
+CREATE VIEW IF NOT EXISTS xolotl.exchanges_all AS
+-- Columns named, not *: a table upgraded from schema 1 keeps request_truncated and response_truncated, and
+-- UNION ALL needs the same columns on both sides.
+SELECT
+    id,
+    started_at,
+    finished_at,
+    trace_id,
+    client_id,
+    session_key,
+    session_source,
+    provider,
+    account_id,
+    account_kind,
+    model,
+    upstream_model,
+    client_endpoint,
+    endpoint,
+    status,
+    latency_ms,
+    streamed,
+    input_tokens,
+    output_tokens,
+    cached_tokens,
+    cache_write_tokens,
+    context_tokens,
+    context_window,
+    cost,
+    tool_calls,
+    stop_reason,
+    error,
+    request,
+    request_encoding,
+    response,
+    response_encoding,
+    output,
+    output_text
+FROM xolotl.exchanges FINAL
+UNION ALL
+SELECT
+    id,
+    any(started_at) AS started_at,
+    any(finished_at) AS finished_at,
+    any(trace_id) AS trace_id,
+    any(client_id) AS client_id,
+    any(session_key) AS session_key,
+    any(session_source) AS session_source,
+    any(provider) AS provider,
+    any(account_id) AS account_id,
+    any(account_kind) AS account_kind,
+    any(model) AS model,
+    any(upstream_model) AS upstream_model,
+    any(client_endpoint) AS client_endpoint,
+    any(endpoint) AS endpoint,
+    any(status) AS status,
+    any(latency_ms) AS latency_ms,
+    any(streamed) AS streamed,
+    any(input_tokens) AS input_tokens,
+    any(output_tokens) AS output_tokens,
+    any(cached_tokens) AS cached_tokens,
+    any(cache_write_tokens) AS cache_write_tokens,
+    any(context_tokens) AS context_tokens,
+    any(context_window) AS context_window,
+    any(cost) AS cost,
+    any(tool_calls) AS tool_calls,
+    any(stop_reason) AS stop_reason,
+    any(error) AS error,
+    arrayStringConcat(arraySort((s, p) -> p, groupArray(request), groupArray(part))) AS request,
+    any(request_encoding) AS request_encoding,
+    arrayStringConcat(arraySort((s, p) -> p, groupArray(response), groupArray(part))) AS response,
+    any(response_encoding) AS response_encoding,
+    arrayStringConcat(arraySort((s, p) -> p, groupArray(output), groupArray(part))) AS output,
+    arrayStringConcat(arraySort((s, p) -> p, groupArray(output_text), groupArray(part))) AS output_text
+FROM xolotl.exchange_parts FINAL
+GROUP BY id, parts
+HAVING count() = parts
+LIMIT 1 BY id;
 
 -- Messages that don't parse are acknowledged and kept here, instead of being
 -- delivered again forever.
