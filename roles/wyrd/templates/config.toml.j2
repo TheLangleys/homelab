@@ -30,15 +30,20 @@ service_name = "xolotl"
 log_format = "json"
 log_filter = "info"
 
+# Every exchange waits in a spool on disk until each destination has stored it: export-spool beside the database, on
+# the /data volume ({{ wyrd_data }}/xolotl/data). When the spool is full, xolotl refuses requests with 503.
+[export]
+spool_mb = 4096
+
 # Each exchange to NATS stream XOLOTL (role nats, wtr-pro), which ClickHouse loads into database xolotl. The login is
 # the vault secret `nats` (kv/xolotl/nats: user, password). A missing stream is logged as an error, not fatal.
+# schema 2: the tables role clickhouse makes (xolotl.sql), with the encoding columns and the part table.
 [export.nats]
 url = "tls://nats.internal:4222"
 stream = "XOLOTL"
 ca_cert = "/etc/xolotl/homelab-root.crt"
 bodies = true
-max_body_bytes = 4194304
-queue_mb = 32
+schema = 2
 
 [ui.oidc]
 issuer = "https://pocketid.internal"
