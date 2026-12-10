@@ -227,12 +227,32 @@
     - clickhouse_xolotl
     - clickhouse_xolotl_tables is not skipped
 
+# The old definitions, once and before anything changes: a run that resumes a partial upgrade keeps them, and a
+# failure here leaves the consumer running.
+- name: Keep Xolotl's schema 1 definitions
+  ansible.builtin.shell: >-
+    docker exec -e CLICKHOUSE_PASSWORD clickhouse clickhouse-client --secure --host 127.0.0.1 --port 9440
+    --accept-invalid-certificate --user admin
+    --query "SELECT create_table_query FROM system.tables WHERE database = 'xolotl' FORMAT TSVRaw"
+    > {{ clickhouse_dir }}/xolotl-schema-1.sql.new &&
+    mv {{ clickhouse_dir }}/xolotl-schema-1.sql.new {{ clickhouse_dir }}/xolotl-schema-1.sql
+  args:
+    creates: "{{ clickhouse_dir }}/xolotl-schema-1.sql"
+  environment:
+    CLICKHOUSE_PASSWORD: "{{ clickhouse_passwords.admin }}"
+  no_log: true
+  when:
+    - clickhouse_xolotl
+    - clickhouse_xolotl_tables is not skipped
+    - clickhouse_xolotl_upgrade
+
 # While the queue table has only some of its views, ClickHouse acknowledges rows that no view stores. Pausing the
 # consumer keeps them in the stream. The pause lasts as long as the stream keeps rows, so a failed run leaves it paused
-# and the next run finishes the change and resumes it. Then wait for rows already delivered to be acknowledged:
-# ClickHouse acknowledges a batch within seconds (nats_flush_interval_ms), so one still unacknowledged after 3 ack
-# waits (90 s) was abandoned, for example by a restart. The pause also stops its redelivery, so it would never clear;
-# go on, and it is delivered again after the resume.
+# and the next run finishes the change and resumes it. Then wait up to 3 ack waits (90 s) for rows already delivered
+# to be acknowledged. One still unacknowledged then may be held by a slow insert or abandoned (the pause also stops its
+# redelivery, so that would never clear); go on either way. xolotl-upgrade.sql drops the queue table first, which
+# waits for an insert in progress, through all its views, and leaves rows it holds unacknowledged, so the stream
+# delivers them again after the resume. Resuming also ends a pause an operator set by hand.
 - name: Pause the XOLOTL consumer while Xolotl's tables change
   ansible.builtin.shell: |
     set -eu
@@ -243,7 +263,7 @@
       [ "$pending" = 0 ] && exit 0
       sleep 2
     done
-    echo "$pending deliveries unacknowledged after 90 s: abandoned, delivered again after the resume"
+    echo "$pending deliveries still unacknowledged after 90 s: going on; the queue table is dropped first"
   args:
     executable: /bin/bash
   changed_when: true
@@ -252,15 +272,8 @@
     - clickhouse_xolotl_tables is not skipped
     - clickhouse_xolotl_upgrade or clickhouse_xolotl_create
 
-# Keeps the old definitions in xolotl-schema-1.sql first, once: a run that resumes a partial upgrade keeps them.
 - name: Upgrade Xolotl's tables to schema 2
   ansible.builtin.shell: >-
-    if [ ! -e {{ clickhouse_dir }}/xolotl-schema-1.sql ]; then
-    docker exec -e CLICKHOUSE_PASSWORD clickhouse clickhouse-client --secure --host 127.0.0.1 --port 9440
-    --accept-invalid-certificate --user admin
-    --query "SELECT create_table_query FROM system.tables WHERE database = 'xolotl' FORMAT TSVRaw"
-    > {{ clickhouse_dir }}/xolotl-schema-1.sql.new &&
-    mv {{ clickhouse_dir }}/xolotl-schema-1.sql.new {{ clickhouse_dir }}/xolotl-schema-1.sql || exit 1; fi &&
     docker exec -i -e CLICKHOUSE_PASSWORD clickhouse clickhouse-client --secure --host 127.0.0.1 --port 9440
     --accept-invalid-certificate --user admin --multiquery < {{ clickhouse_dir }}/xolotl-upgrade.sql
   environment:
