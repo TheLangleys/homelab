@@ -48,6 +48,7 @@ Policies in `wyrwood` that Wyrwood bindings use are edited in Wyrwood's interfac
 | `homelab/edge-workspace-auth` | `client_id`, `client_secret`, `caddy_auth_jwt_key` | `edge` |
 | `homelab/grafana` | `admin_password`, `secret_key`, `oidc_client_id`, `oidc_client_secret` | `grafana` |
 | `homelab/hosts/<host>/arcane` | `agent_token` | `docker_agent` |
+| `homelab/hermes` | `discord_bot_token`, and `t3_<workspace>` for each T3 Code server Hermes uses | Hermes on rp4, through Wyrwood |
 | `homelab/identity` | `encryption_key` | `identity` |
 | `homelab/menagerie` | `oidc_client_id`, and `<app>_app_id` for each GitHub App in `menagerie_github_apps`, such as `wyrd_automation_app_id` | `menagerie` |
 | `homelab/nats/nsc` | `tgz`: the nsc stores and keys (operator, accounts, users) | `nats-user.fish` |
@@ -81,6 +82,7 @@ Controller `wyrwood.internal` (docker-infra); an agent on every Docker host. Bin
 | docker-infra | name `homelab-runner` | `homelab-runner` | 1502 `homelab-runner` |
 | gtr6 | compose `menagerie/menagerie` | `menagerie` | 1000 `workspaces` |
 | gtr6 | name `devcontainer-<slug>`, one per workspace | `workspace`, `xolotl-client-key` | 1000 `workspaces` |
+| rp4 | compose `hermes/hermes`, Arcane project `hermes` | `hermes`: read `kv/data/homelab/hermes` and `kv/data/xolotl/keys/hermes/hermes` | none: only the image's root cont-init step reads the socket |
 | ser6-max | compose `hermes/hermes` | `hermes-agent` | |
 | tinomen-dev | name `devcontainer-homelab` (additional policy) | `homelab-agent` | 1000 `tinomen` |
 | wtr-pro | compose `ntfy/secrets`, directory `ntfy-secrets` | `ntfy`: read `kv/data/homelab/ntfy` | |
