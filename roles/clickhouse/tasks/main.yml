@@ -197,8 +197,8 @@
     mode: "0644"
   when: clickhouse_xolotl
 
-# Two numbers: how many of Xolotl's 8 objects exist, and 1 when xolotl.exchanges is from schema 1 (no
-# request_encoding), which needs xolotl-upgrade.sql before xolotl.sql.
+# Two numbers: how many of Xolotl's 8 objects exist, and 1 when xolotl.exchanges is from schema 1 (an encoding column
+# missing), which needs xolotl-upgrade.sql before xolotl.sql.
 - name: Check Xolotl's tables
   ansible.builtin.shell: >-
     docker exec -e CLICKHOUSE_PASSWORD clickhouse clickhouse-client --secure --host 127.0.0.1 --port 9440
@@ -207,8 +207,8 @@
     (SELECT count() FROM system.tables WHERE database = 'xolotl' AND name IN ('exchanges', 'exchange_parts',
     'exchanges_queue', 'exchanges_mv', 'exchange_parts_mv', 'exchanges_all', 'exchanges_errors', 'exchanges_errors_mv')),
     (SELECT count() FROM system.tables WHERE database = 'xolotl' AND name = 'exchanges')
-    - (SELECT count() FROM system.columns WHERE database = 'xolotl' AND table = 'exchanges'
-    AND name = 'request_encoding') FORMAT CSV"
+    * (2 > (SELECT count() FROM system.columns WHERE database = 'xolotl' AND table = 'exchanges'
+    AND name IN ('request_encoding', 'response_encoding'))) FORMAT CSV"
   environment:
     CLICKHOUSE_PASSWORD: "{{ clickhouse_passwords.admin }}"
   register: clickhouse_xolotl_tables
@@ -219,13 +219,38 @@
     - clickhouse_xolotl
     - not (ansible_check_mode and clickhouse_dirs is changed)
 
-# Keeps the old definitions in xolotl-schema-1.sql first. The stream holds rows while the queue table is gone.
+- name: Note whether Xolotl's tables change
+  ansible.builtin.set_fact:
+    clickhouse_xolotl_upgrade: "{{ clickhouse_xolotl_tables.stdout.split(',')[1] | int == 1 }}"
+    clickhouse_xolotl_create: "{{ clickhouse_xolotl_tables.stdout.split(',')[0] | int < 8 }}"
+  when:
+    - clickhouse_xolotl
+    - clickhouse_xolotl_tables is not skipped
+
+# While the queue table has only some of its views, ClickHouse acknowledges rows that no view stores. Pausing the
+# consumer keeps them in the stream. The pause lasts as long as the stream keeps rows, so a failed run leaves it paused
+# and the next run finishes the change and resumes it. Then wait for rows already delivered to be acknowledged.
+- name: Pause the XOLOTL consumer while Xolotl's tables change
+  ansible.builtin.shell: >-
+    {{ clickhouse_nats_cli }} consumer pause --force XOLOTL clickhouse "$(date -u -d '+7 days' '+%Y-%m-%d %H:%M:%S')" &&
+    for i in $(seq 60); do
+    [ "$({{ clickhouse_nats_cli }} consumer info XOLOTL clickhouse --json | python3 -c 'import json, sys; print(json.load(sys.stdin)["num_ack_pending"])')" = 0 ] && exit 0;
+    sleep 2; done; echo "rows still unacknowledged after 2 minutes" >&2; exit 1
+  changed_when: true
+  when:
+    - clickhouse_xolotl
+    - clickhouse_xolotl_tables is not skipped
+    - clickhouse_xolotl_upgrade or clickhouse_xolotl_create
+
+# Keeps the old definitions in xolotl-schema-1.sql first, once: a run that resumes a partial upgrade keeps them.
 - name: Upgrade Xolotl's tables to schema 2
   ansible.builtin.shell: >-
+    if [ ! -e {{ clickhouse_dir }}/xolotl-schema-1.sql ]; then
     docker exec -e CLICKHOUSE_PASSWORD clickhouse clickhouse-client --secure --host 127.0.0.1 --port 9440
     --accept-invalid-certificate --user admin
     --query "SELECT create_table_query FROM system.tables WHERE database = 'xolotl' FORMAT TSVRaw"
-    > {{ clickhouse_dir }}/xolotl-schema-1.sql &&
+    > {{ clickhouse_dir }}/xolotl-schema-1.sql.new &&
+    mv {{ clickhouse_dir }}/xolotl-schema-1.sql.new {{ clickhouse_dir }}/xolotl-schema-1.sql || exit 1; fi &&
     docker exec -i -e CLICKHOUSE_PASSWORD clickhouse clickhouse-client --secure --host 127.0.0.1 --port 9440
     --accept-invalid-certificate --user admin --multiquery < {{ clickhouse_dir }}/xolotl-upgrade.sql
   environment:
@@ -235,7 +260,7 @@
   when:
     - clickhouse_xolotl
     - clickhouse_xolotl_tables is not skipped
-    - clickhouse_xolotl_tables.stdout.split(',')[1] | int == 1
+    - clickhouse_xolotl_upgrade
 
 # The queue table connects to NATS when it's created, so the stream and consumer must exist (role nats, earlier).
 - name: Create Xolotl's tables
@@ -249,7 +274,19 @@
   when:
     - clickhouse_xolotl
     - clickhouse_xolotl_tables is not skipped
-    - clickhouse_xolotl_tables.stdout.split(',')[0] | int < 8
+    - clickhouse_xolotl_upgrade or clickhouse_xolotl_create
+
+# Every run once the tables are whole, so one that failed partway is resumed by the next.
+- name: Resume the XOLOTL consumer
+  ansible.builtin.shell: >-
+    if [ "$({{ clickhouse_nats_cli }} consumer info XOLOTL clickhouse --json | python3 -c 'import json, sys; print(json.load(sys.stdin).get("paused", False))')" = True ]; then
+    {{ clickhouse_nats_cli }} consumer resume --force XOLOTL clickhouse && echo resumed; fi
+  register: clickhouse_xolotl_resume
+  changed_when: "'resumed' in clickhouse_xolotl_resume.stdout"
+  when:
+    - clickhouse_xolotl
+    - clickhouse_xolotl_tables is not skipped
+    - not ansible_check_mode
 
 - name: Write the archive and backup units
   ansible.builtin.template:
