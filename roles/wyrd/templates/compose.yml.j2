@@ -36,6 +36,8 @@ services:
       caddy.import: openbao_tls
     volumes:
       - ./xolotl/config.toml:/etc/xolotl/config.toml:ro
+      - {{ wyrd_dir }}/xolotl/forward-proxy-tls/tls.crt:/etc/xolotl/forward-proxy.pem:ro
+      - {{ wyrd_dir }}/xolotl/forward-proxy-tls/tls.key:/etc/xolotl/forward-proxy-key.pem:ro
       - {{ wyrd_data }}/xolotl/data:/data
       - {{ wyrd_data }}/xolotl/role-id:/run/secrets/xolotl_role_id:ro
       - {{ wyrd_data }}/xolotl/secret-id:/run/secrets/xolotl_secret_id:ro
@@ -44,6 +46,8 @@ services:
       - /etc/ssl/certs/ca-certificates.crt:/etc/ssl/certs/ca-certificates.crt:ro
     networks:
       homelab:
+        aliases:
+          - xolotl-proxy.internal
 
 networks:
   homelab:

@@ -32,6 +32,15 @@
     - "{{ wyrd_dir }}"
     - "{{ wyrd_dir }}/wyrwood"
     - "{{ wyrd_dir }}/xolotl"
+    - "{{ wyrd_dir }}/xolotl/forward-proxy-tls"
+
+- name: Issue the Xolotl forward proxy listener certificate
+  ansible.builtin.include_role:
+    name: service_cert
+  vars:
+    service_cert_name: xolotl-proxy.internal
+    service_cert_dir: "{{ wyrd_dir }}/xolotl/forward-proxy-tls"
+    service_cert_owner: 65532
 
 # Never shown in a diff: the configurations hold installation identifiers, and Actions logs of this public repo
 # are public.
@@ -55,5 +64,5 @@
   community.docker.docker_compose_v2:
     project_src: "{{ wyrd_dir }}"
     state: present
-    # Recreate when a mounted configuration changes; compose only notices changes to compose.yml.
-    recreate: "{{ 'always' if wyrd_files is changed else 'auto' }}"
+    # Recreate when mounted configuration or certificate files change.
+    recreate: "{{ 'always' if wyrd_files is changed or (service_cert_renewed | default(false)) else 'auto' }}"

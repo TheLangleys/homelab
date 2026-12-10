@@ -20,6 +20,7 @@ homelab's data live.
 | `wyrwood` | `kv` (v2) | Secrets and installation identifiers, below |
 | `wyrwood` | `transit` | Signing keys that never leave OpenBao, such as `homelab-ansible` (the `ansible` account's SSH key), `gh-app-homelab-runner` and each workspace's Deck identity, `deck-<workspace>` (`deck-client.fish`) |
 | `wyrwood` | `pki_services` | Homelab Services Intermediate CA, name-constrained to `.internal`. Role `homelab-services` issues server certificates for `*.internal`. Role `edge-workspace-client` issues the `edge.homelab.internal` client certificate. Both use EC P-256, 30 days, and DNS SANs |
+| `wyrwood` | `pki_xolotl_proxy` | Intermediate CA signed by root `pki`, with `permitted_dns_domains=daily-cloudcode-pa.googleapis.com`. Role `xolotl-forward-proxy` signs certificates for the forward proxy |
 
 ### Policies
 
@@ -28,6 +29,7 @@ homelab's data live.
 | root | `homelab-ansible` | Read `wyrwood/kv/data/homelab/*`; issue from `wyrwood/pki_services/issue/homelab-services` and `wyrwood/pki_services/issue/edge-workspace-client`. Given to the operator's OIDC identity, for workstation runs |
 | root | `ssh-user` | Sign SSH user certificates. Given with the OIDC login |
 | `wyrwood` | `homelab-runner` | The Actions runner's binding; includes issuing from `pki_services/issue/homelab-services` and `pki_services/issue/edge-workspace-client` |
+| `wyrwood` | Xolotl AppRole policy | Update `pki_xolotl_proxy/sign/xolotl-forward-proxy`, with `allowed_parameters` limited to `csr` and `common_name` |
 | `wyrwood` | Wyrwood policy `homelab-agent` | Read `transit/keys/homelab-agent` and update `transit/sign/homelab-agent`; offers the `homelab-agent` SSH identity. Selected only by `devcontainer-homelab` on tinomen-dev |
 
 Policies in `wyrwood` that Wyrwood bindings use are edited in Wyrwood's interface, not with `bao policy write`.
@@ -63,6 +65,12 @@ Policies in `wyrwood` that Wyrwood bindings use are edited in Wyrwood's interfac
 | `xolotl/nats` | `creds` | Xolotl, which reads its own `xolotl/` prefix |
 | `workspace/ntfy` | `topic`, `url`, `token` | the workspaces' Dagu |
 | `workspace/seek` | `token`: the workspaces' Seek client token, also an entry in `homelab/seek` `SEEK_SERVER_TOKEN` | the workspaces, through Wyrwood (policy `workspace`) |
+
+## Xolotl forward proxy
+
+Before merging the forward proxy deployment, create the `pki_xolotl_proxy` intermediate in namespace `wyrwood`, sign it with root `pki` using `permitted_dns_domains=daily-cloudcode-pa.googleapis.com`, and configure the `xolotl-forward-proxy` signing role for that hostname. Grant Xolotl's AppRole policy `update` on `pki_xolotl_proxy/sign/xolotl-forward-proxy`, with `allowed_parameters` for `csr` and `common_name`. The first Apply needs this setup.
+
+The HTTPS listener is available to containers on the `homelab` overlay at `https://xolotl-proxy.internal:8318`. Apply checks its `pki_services` listener certificate daily and renews it with ten days left.
 
 ## Wyrwood
 

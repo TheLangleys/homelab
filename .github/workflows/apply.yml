@@ -1,5 +1,5 @@
 # Applies deployment changes on the self-hosted runner.
-# Pushes to main apply deployment changes. A daily run checks the edge client certificate.
+# Pushes to main apply deployment changes. A daily run checks the edge and Xolotl certificates.
 # Keep pull_request and pull_request_target off this workflow. A pull request from a fork must not run code on a
 # runner that can reach every host.
 name: Apply
@@ -54,5 +54,5 @@ jobs:
           -e ansible_user=ansible
           -e ansible_hashi_vault_url=http://127.0.0.1:8200
           -e ansible_hashi_vault_auth_method=none
-          ${{ github.event_name == 'schedule' && '--limit edge --tags edge' || '' }}
+          ${{ github.event_name == 'schedule' && '--limit edge,wyrd --tags edge,wyrd' || '' }}
           ${{ (github.event_name == 'workflow_dispatch' && inputs.preview) && '--check --diff' || '' }}
