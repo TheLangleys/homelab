@@ -1,6 +1,10 @@
 -- Managed by Ansible (homelab repo, role clickhouse).
 -- From Xolotl's NATS export guide (docs/user/nats-export.md, 0.8.0): export.nats.schema = 2. Each statement is skipped
 -- when its object exists. xolotl-upgrade.sql brings tables made for schema 1 to this one first.
+--
+-- One change from the guide: exchanges and the queue table keep schema 1's request_truncated and response_truncated,
+-- so rows from xolotl before 0.8.0 (still published, or waiting in the stream) keep them. Rows from 0.8.0 leave them
+-- false. So that a fresh install and an upgraded one have the same columns, a fresh exchanges has them too.
 CREATE DATABASE IF NOT EXISTS xolotl;
 
 CREATE TABLE IF NOT EXISTS xolotl.exchanges (
@@ -33,8 +37,10 @@ CREATE TABLE IF NOT EXISTS xolotl.exchanges (
     error String,
     request String CODEC(ZSTD(3)),
     request_encoding LowCardinality(String),
+    request_truncated Bool,
     response String CODEC(ZSTD(3)),
     response_encoding LowCardinality(String),
+    response_truncated Bool,
     output String CODEC(ZSTD(3)),
     output_text String CODEC(ZSTD(3))
 )
@@ -114,8 +120,10 @@ CREATE TABLE IF NOT EXISTS xolotl.exchanges_queue (
     error String,
     request String,
     request_encoding String,
+    request_truncated Bool,
     response String,
     response_encoding String,
+    response_truncated Bool,
     output String,
     output_text String,
     part UInt32,
@@ -137,11 +145,11 @@ CREATE MATERIALIZED VIEW IF NOT EXISTS xolotl.exchanges_mv TO xolotl.exchanges A
 SELECT * EXCEPT (part, parts) FROM xolotl.exchanges_queue WHERE _error IS NULL AND parts = 0;
 
 CREATE MATERIALIZED VIEW IF NOT EXISTS xolotl.exchange_parts_mv TO xolotl.exchange_parts AS
-SELECT * FROM xolotl.exchanges_queue WHERE _error IS NULL AND parts > 0;
+SELECT * EXCEPT (request_truncated, response_truncated) FROM xolotl.exchanges_queue WHERE _error IS NULL AND parts > 0;
 
 -- Every row, whole: the rows that fit a message, and the rows joined from their parts.
 CREATE VIEW IF NOT EXISTS xolotl.exchanges_all AS
--- Columns named, not *: a table upgraded from schema 1 keeps request_truncated and response_truncated, and
+-- Columns named, not *: exchanges keeps request_truncated and response_truncated, which exchange_parts hasn't, and
 -- UNION ALL needs the same columns on both sides.
 SELECT
     id,
