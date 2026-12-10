@@ -229,13 +229,23 @@
 
 # While the queue table has only some of its views, ClickHouse acknowledges rows that no view stores. Pausing the
 # consumer keeps them in the stream. The pause lasts as long as the stream keeps rows, so a failed run leaves it paused
-# and the next run finishes the change and resumes it. Then wait for rows already delivered to be acknowledged.
+# and the next run finishes the change and resumes it. Then wait for rows already delivered to be acknowledged:
+# ClickHouse acknowledges a batch within seconds (nats_flush_interval_ms), so one still unacknowledged after 3 ack
+# waits (90 s) was abandoned, for example by a restart. The pause also stops its redelivery, so it would never clear;
+# go on, and it is delivered again after the resume.
 - name: Pause the XOLOTL consumer while Xolotl's tables change
-  ansible.builtin.shell: >-
-    {{ clickhouse_nats_cli }} consumer pause --force XOLOTL clickhouse "$(date -u -d '+7 days' '+%Y-%m-%d %H:%M:%S')" &&
-    for i in $(seq 60); do
-    [ "$({{ clickhouse_nats_cli }} consumer info XOLOTL clickhouse --json | python3 -c 'import json, sys; print(json.load(sys.stdin)["num_ack_pending"])')" = 0 ] && exit 0;
-    sleep 2; done; echo "rows still unacknowledged after 2 minutes" >&2; exit 1
+  ansible.builtin.shell: |
+    set -eu
+    {{ clickhouse_nats_cli }} consumer pause --force XOLOTL clickhouse "$(date -u -d '+7 days' '+%Y-%m-%d %H:%M:%S')"
+    for i in $(seq 45); do
+      info=$({{ clickhouse_nats_cli }} consumer info XOLOTL clickhouse --json)
+      pending=$(printf '%s' "$info" | python3 -c 'import json, sys; print(json.load(sys.stdin)["num_ack_pending"])')
+      [ "$pending" = 0 ] && exit 0
+      sleep 2
+    done
+    echo "$pending deliveries unacknowledged after 90 s: abandoned, delivered again after the resume"
+  args:
+    executable: /bin/bash
   changed_when: true
   when:
     - clickhouse_xolotl
@@ -276,11 +286,19 @@
     - clickhouse_xolotl_tables is not skipped
     - clickhouse_xolotl_upgrade or clickhouse_xolotl_create
 
-# Every run once the tables are whole, so one that failed partway is resumed by the next.
+# Every run once the tables are whole, so one that failed partway is resumed by the next. A failed lookup fails the
+# task, rather than leaving the consumer paused unnoticed.
 - name: Resume the XOLOTL consumer
-  ansible.builtin.shell: >-
-    if [ "$({{ clickhouse_nats_cli }} consumer info XOLOTL clickhouse --json | python3 -c 'import json, sys; print(json.load(sys.stdin).get("paused", False))')" = True ]; then
-    {{ clickhouse_nats_cli }} consumer resume --force XOLOTL clickhouse && echo resumed; fi
+  ansible.builtin.shell: |
+    set -eu
+    info=$({{ clickhouse_nats_cli }} consumer info XOLOTL clickhouse --json)
+    paused=$(printf '%s' "$info" | python3 -c 'import json, sys; print(json.load(sys.stdin).get("paused", False))')
+    if [ "$paused" = True ]; then
+      {{ clickhouse_nats_cli }} consumer resume --force XOLOTL clickhouse
+      echo resumed
+    fi
+  args:
+    executable: /bin/bash
   register: clickhouse_xolotl_resume
   changed_when: "'resumed' in clickhouse_xolotl_resume.stdout"
   when:
