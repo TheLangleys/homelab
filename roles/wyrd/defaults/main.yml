@@ -4,7 +4,8 @@ wyrd_dir: /opt/docker/wyrd
 wyrd_data: /srv/wyrd
 
 # The controller runs the same version as the agents (wyrwood_version, group_vars).
-wyrd_xolotl_version: 0.7.0
+# 0.8.0 needs Xolotl's ClickHouse tables at schema 2 (role clickhouse) before it starts.
+wyrd_xolotl_version: 0.8.0
 
 # Installation identifiers, read from OpenBao: wyrwood_role_id, wyrwood_client_id, xolotl_client_id.
 wyrd_ids_path: homelab/wyrd
