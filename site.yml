@@ -46,6 +46,7 @@
 - name: Wyrwood controller and Xolotl
   hosts: wyrd:&managed
   become: true
+  tags: wyrd
   roles:
     - wyrd
 
