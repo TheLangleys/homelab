@@ -75,8 +75,9 @@ and enter the OpenBao root token at its prompt. It creates the mount, the interm
 AppRole `xolotl`. Run again, it keeps the intermediate and rewrites the rest. Then restart Xolotl with
 `docker restart xolotl` on docker-infra: Apply recreates the container only when a file it writes changes.
 
-The intermediate is signed for a year; the current one expires 2027-12-11. Before then, run the script with `--renew`,
-which signs a new intermediate and makes it the default, and restart Xolotl. To add a capture host, add it to the
+The intermediate is signed for a year; the current one expires 2027-12-11. At least a day before then, run the script
+with `--renew`, which signs a new intermediate and makes it the default, and restart Xolotl. In its last 24 hours
+OpenBao refuses Xolotl's 24-hour certificates, which would outlive it, and Xolotl falls back to tunnelling. To add a capture host, add it to the
 script's `hosts` and to `capture_hosts` in [`config.toml.j2`](../roles/wyrd/templates/config.toml.j2), run the script
 with `--renew`, and Apply.
 
