@@ -114,6 +114,14 @@ deck_keys:
         channels:
           - "1572630018822115539" # text
           - "1569972914604740680" # forum
+  - name: intentional
+    public_key: ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIE9zWi/2ABKMekxm/meRpUU8YyVwV+j7HiWkxpB8f6aC deck:deck-intentional
+    grants:
+      - bot: wyrdbot
+        server: "1400937960475725824"
+        channels:
+          - "1581571042453889054"
+          - "1581571112054034462"
   - name: iradesa
     public_key: ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIP5oDR33880jlT2/BhD4HtNr6hizUehZrwJIOBPtVLzt deck:deck-iradesa
     grants:
