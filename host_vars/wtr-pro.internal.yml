@@ -88,6 +88,7 @@ wyrwood_access_groups:
 # One GitHub webhook each, at https://hooks.wyrd.team/github/<name>, with its own secret.
 trowel_github_orgs:
   - wyrd-company
+  - TheLangleys
 
 # Deck's Discord bot tokens are in mount kv, namespace wyrwood.
 deck_bots:
