@@ -62,7 +62,7 @@ archive() {
 }
 
 wait_for_backup() {
-  local id=$1 result status error
+  local id=$1 result status error failures=0
   if [ -z "$id" ]; then
     echo "ClickHouse did not return a backup ID" >&2
     return 1
@@ -70,7 +70,16 @@ wait_for_backup() {
 
   echo "waiting for ClickHouse backup $id"
   while true; do
-    result=$(q "SELECT status, error FROM system.backups WHERE id = {id:String} FORMAT TabSeparated" --param_id="$id")
+    if ! result=$(q "SELECT status, error FROM system.backups WHERE id = {id:String} FORMAT TabSeparated" --param_id="$id"); then
+      failures=$((failures + 1))
+      if [ "$failures" -ge 3 ]; then
+        echo "could not read ClickHouse backup $id status after $failures attempts" >&2
+        return 1
+      fi
+      sleep 15
+      continue
+    fi
+    failures=0
     IFS=$'\t' read -r status error <<< "$result"
     case "$status" in
       CREATING_BACKUP) sleep 15 ;;
