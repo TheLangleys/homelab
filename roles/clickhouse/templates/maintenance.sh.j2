@@ -8,8 +8,10 @@
 set -euo pipefail
 
 q() {
+  local query=$1
+  shift
   docker exec clickhouse clickhouse-client --secure --host 127.0.0.1 --port 9440 --accept-invalid-certificate \
-    --user maintenance --query "$1"
+    --user maintenance --query "$query" "$@"
 }
 
 exists() { [ "$(q "EXISTS TABLE otel.$1")" = 1 ]; }
@@ -59,11 +61,47 @@ archive() {
   done
 }
 
+wait_for_backup() {
+  local id=$1 result status error
+  if [ -z "$id" ]; then
+    echo "ClickHouse did not return a backup ID" >&2
+    return 1
+  fi
+
+  echo "waiting for ClickHouse backup $id"
+  while true; do
+    result=$(q "SELECT status, error FROM system.backups WHERE id = {id:String} FORMAT TabSeparated" --param_id="$id")
+    IFS=$'\t' read -r status error <<< "$result"
+    case "$status" in
+      CREATING_BACKUP) sleep 15 ;;
+      BACKUP_CREATED) return 0 ;;
+      *)
+        echo "ClickHouse backup $id: ${status:-missing from system.backups}${error:+ ($error)}" >&2
+        return 1
+        ;;
+    esac
+  done
+}
+
 backup() {
-  local today latest age what="ALL EXCEPT DATABASES system, information_schema, INFORMATION_SCHEMA"
+  local today latest age id manifest statement description result
+  local what="ALL EXCEPT DATABASES system, information_schema, INFORMATION_SCHEMA"
   today=$(date -u +%F)
-  if [ -n "$(q "SELECT _path FROM s3(b2, filename = 'backups/*/$today/.backup', format = 'One')
-                SETTINGS s3_throw_on_zero_files_match = 0")" ]; then
+  # A previous invocation may have exited while its server-side backup was still running.
+  id=$(q "SELECT id FROM system.backups
+          WHERE status = 'CREATING_BACKUP' AND name IN ({full:String}, {incremental:String})
+          ORDER BY start_time DESC LIMIT 1" \
+        --param_full="Disk('b2', 'backups/full/$today')" \
+        --param_incremental="Disk('b2', 'backups/incr/$today')")
+  if [ -n "$id" ]; then
+    wait_for_backup "$id"
+    echo "backup for $today completed"
+    return
+  fi
+
+  manifest=$(q "SELECT _path FROM s3(b2, filename = 'backups/*/$today/.backup', format = 'One')
+                SETTINGS s3_throw_on_zero_files_match = 0")
+  if [ -n "$manifest" ]; then
     echo "backup for $today already exists"
     return
   fi
@@ -72,12 +110,17 @@ backup() {
   age=7
   [ -n "$latest" ] && age=$(( ($(date -u -d "$today" +%s) - $(date -u -d "$latest" +%s)) / 86400 ))
   if [ "$age" -ge 7 ]; then
-    q "BACKUP $what TO Disk('b2', 'backups/full/$today')" >/dev/null
-    echo "full backup $today"
+    statement="BACKUP $what TO Disk('b2', 'backups/full/$today')"
+    description="full backup $today"
   else
-    q "BACKUP $what TO Disk('b2', 'backups/incr/$today') SETTINGS base_backup = Disk('b2', 'backups/full/$latest')" >/dev/null
-    echo "incremental backup $today (base $latest)"
+    statement="BACKUP $what TO Disk('b2', 'backups/incr/$today') SETTINGS base_backup = Disk('b2', 'backups/full/$latest')"
+    description="incremental backup $today (base $latest)"
   fi
+
+  result=$(q "$statement ASYNC" --format=TabSeparated)
+  IFS=$'\t' read -r id _ <<< "$result"
+  wait_for_backup "$id"
+  echo "$description"
 }
 
 case "${1:-}" in
