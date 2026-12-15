@@ -334,6 +334,10 @@ rules:
 - Organization `wyrd-company`: a webhook to `https://hooks.wyrd.team/github/wyrd-company`, JSON, signed with
   `homelab/trowel/github/wyrd-company`.
 - Organization `TheLangleys` holds this repo, `TheLangleys/homelab`. App wyrd-automation is installed on it.
+- For the Kaizen news feed, configure a JSON webhook on `TheLangleys/homelab` or its organization at
+  `https://hooks.wyrd.team/github/TheLangleys`. Use the `webhook_secret` field at `homelab/trowel/github/TheLangleys`
+  in OpenBao to sign deliveries. Select Pull requests, Issues, Issue comments, Releases, Deployments, Deployment
+  statuses, and Packages.
 - The runner's GitHub App, `langley-homelab-runner`: owned by `TheLangleys` and installed on `TheLangleys/homelab`.
   Its key is Transit `gh-app-homelab-runner`; its ID and login (`langley-homelab-runner[bot]`) are in `homelab/runner`.
 
