@@ -9,3 +9,7 @@ docker_packages:
 # docker-infra is the only Swarm manager. Hosts here join as workers; the join token is fetched from the manager
 # during the run and never stored.
 docker_swarm_manager: docker-infra.internal
+
+# Optional /etc/docker/daemon.json contents, configured per host in host_vars.
+# When empty, /etc/docker/daemon.json is left unmanaged and Docker is not restarted.
+docker_daemon_config: {}

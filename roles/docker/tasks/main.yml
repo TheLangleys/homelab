@@ -47,5 +47,8 @@
   ansible.builtin.set_fact:
     docker_previewed_only: "{{ ansible_check_mode and docker_repo is changed }}"
 
+- name: Configure the Docker daemon
+  ansible.builtin.import_tasks: daemon.yml
+
 - name: Join the Swarm
   ansible.builtin.import_tasks: swarm.yml
