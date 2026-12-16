@@ -1,0 +1,26 @@
+---
+- name: Configure the Docker daemon
+  tags:
+    - docker_daemon
+  when:
+    - docker_daemon_config | default({}) | length > 0
+    - not (docker_previewed_only | default(false))
+  block:
+    - name: Ensure /etc/docker exists
+      ansible.builtin.file:
+        path: /etc/docker
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+
+    # BuildKit GC settings are only read on daemon startup (SIGHUP does not reload them).
+    - name: Write the Docker daemon configuration
+      ansible.builtin.copy:
+        content: "{{ docker_daemon_config | to_nice_json(indent=2) }}\n"
+        dest: /etc/docker/daemon.json
+        owner: root
+        group: root
+        mode: "0644"
+        validate: /usr/bin/dockerd --validate --config-file %s
+      notify: Restart Docker

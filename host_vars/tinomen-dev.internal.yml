@@ -43,3 +43,12 @@ menagerie_github_apps:
   - name: thelangleys-automation
     id_key: thelangleys_automation_app_id
     transit_key: gh-app-thelangleys-automation
+
+# Cap BuildKit's build cache so devcontainer rebuilds don't fill the NVMe.
+# Docker's defaults scale with disk size (on 2 TB drives: ~173 GiB reserved, ~1.35 TiB max).
+docker_daemon_config:
+  builder:
+    gc:
+      enabled: true
+      defaultReservedSpace: 20GB
+      defaultMaxUsedSpace: 50GB

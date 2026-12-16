@@ -142,6 +142,11 @@
       ansible.builtin.import_role:
         name: workstation
 
+    - name: Configure the Docker daemon on the workstation
+      ansible.builtin.import_role:
+        name: docker
+        tasks_from: daemon
+
     - name: Configure the workstation operator account
       ansible.builtin.import_role:
         name: accounts
