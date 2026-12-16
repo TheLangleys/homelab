@@ -276,7 +276,9 @@ Kynes runs on `wtr-pro.internal` at `https://kynes.internal`. Role `kynes` manag
 
 1. Create a confidential Pocket ID client named Kynes with callback `https://kynes.internal/auth/callback`. Enable PKCE and grant the intended groups access. Each user needs a personal `operator` claim with their handle. [Pocket ID setup guide](https://github.com/wyrd-company/kynes/blob/0.1.1/docs/user/sign-in-with-pocket-id.md)
 2. In OpenBao namespace `wyrwood`, store the client ID as `oidc_client_id` and the client secret as `oidc_client_secret` at `kv/homelab/kynes/service`. Set `cookie_key` there to random text of at least 32 bytes. Keep it across deployments to preserve sessions.
-3. Create the `kynes` Wyrwood policy with the HCL below. Wyrwood adds the `auth/token/lookup-self` grant that Kynes checks on startup. Create access group 1506 with `ansible-playbook site.yml --limit wtr-pro.internal --tags wyrwood_agent`, then bind compose `kynes/kynes` (directory `kynes`) on `wtr-pro` with policy `kynes` and access group 1506. Apply the `kynes` tag on `wtr-pro.internal` after the binding and secret are in place.
+3. Create the `kynes` Wyrwood policy with the HCL below. Wyrwood adds the `auth/token/lookup-self` grant that Kynes checks on startup.
+4. Merge the Ansible change and let the Apply workflow create the `kynes` access group (1506) on `wtr-pro`. If the Wyrwood socket is missing, the Kynes role reports the missing binding and skips startup.
+5. Bind compose `kynes/kynes` (directory `kynes`) on `wtr-pro` with policy `kynes` and access group 1506. Once the binding and service secret are in place, run Apply from `main` with **Preview only** cleared.
 
 ```hcl
 path "kv/data/homelab/kynes/service" {
