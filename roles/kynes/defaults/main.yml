@@ -1,0 +1,13 @@
+---
+kynes_dir: /opt/docker/kynes
+kynes_data: /srv/kynes
+kynes_image: ghcr.io/wyrd-company/kynes:0.1.1@sha256:7289e8f27af8adc657d077302ff44921a2acea5899c907a0407f708aada56b5f
+kynes_name: kynes.internal
+kynes_oidc_issuer: https://pocketid.internal
+
+kynes_uid: 65532
+kynes_socket_gid: 1506
+kynes_wyrwood_dir: /run/wyrwood/containers/kynes
+kynes_vault_mount: kv
+kynes_vault_prefix: homelab/kynes
+kynes_service_secret_path: "{{ kynes_vault_prefix }}/service"

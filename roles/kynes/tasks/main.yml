@@ -1,0 +1,76 @@
+---
+- name: Check for the Kynes Wyrwood socket
+  ansible.builtin.stat:
+    path: "{{ kynes_wyrwood_dir }}/vault.sock"
+  register: kynes_binding
+
+- name: Report the missing Kynes Wyrwood binding
+  ansible.builtin.debug:
+    msg: >-
+      Bind compose kynes/kynes (directory kynes) on agent {{ inventory_hostname_short }} in the Wyrwood UI,
+      with policy kynes and access group {{ kynes_socket_gid }}, then apply again.
+  when: not kynes_binding.stat.exists
+
+- name: Deploy Kynes with its Wyrwood binding
+  when: kynes_binding.stat.exists
+  block:
+    - name: Read the Pocket ID client ID from OpenBao
+      ansible.builtin.set_fact:
+        kynes_oidc_client_id: >-
+          {{ lookup('community.hashi_vault.vault_kv2_get', kynes_service_secret_path,
+          engine_mount_point=kynes_vault_mount).secret.oidc_client_id }}
+      delegate_to: localhost
+      become: false
+      no_log: true
+
+    - name: Create the Kynes directories
+      ansible.builtin.file:
+        path: "{{ item.path }}"
+        state: directory
+        owner: "{{ item.owner }}"
+        group: "{{ item.owner }}"
+        mode: "{{ item.mode }}"
+      loop:
+        - { path: "{{ kynes_dir }}", owner: root, mode: "0755" }
+        - { path: "{{ kynes_dir }}/config", owner: root, mode: "0755" }
+        - { path: "{{ kynes_data }}", owner: "{{ kynes_uid }}", mode: "0700" }
+      register: kynes_dirs
+
+    - name: Write and validate the Kynes server configuration
+      ansible.builtin.template:
+        src: server.yml.j2
+        dest: "{{ kynes_dir }}/config/server.yml"
+        owner: root
+        group: "{{ kynes_uid }}"
+        mode: "0640"
+        validate: >-
+          docker run --rm --network none --user 0:0 -v %s:/etc/kynes/server.yml:ro
+          {{ kynes_image }} config validate --mode server
+      no_log: true
+      diff: false
+
+    - name: Write the Kynes Compose file
+      ansible.builtin.template:
+        src: compose.yml.j2
+        dest: "{{ kynes_dir }}/compose.yml"
+        owner: root
+        group: root
+        mode: "0644"
+
+    - name: Start the Kynes project
+      community.docker.docker_compose_v2:
+        project_src: "{{ kynes_dir }}"
+        project_name: kynes
+        state: present
+      when: not (ansible_check_mode and kynes_dirs is changed)
+
+    - name: Wait for Kynes to answer over HTTPS
+      ansible.builtin.uri:
+        url: "https://{{ kynes_name }}/healthz"
+        use_proxy: false
+        timeout: 5
+      register: kynes_health
+      until: kynes_health.status == 200 and (kynes_health.json | default({})).get('status') == 'ok'
+      retries: 12
+      delay: 5
+      when: not ansible_check_mode

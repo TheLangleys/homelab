@@ -1,0 +1,39 @@
+# Managed by Ansible (homelab repo, role kynes).
+services:
+  kynes:
+    image: {{ kynes_image }}
+    container_name: kynes
+    restart: unless-stopped
+    # Wyrwood checks the numeric container user and the socket's access group.
+    user: "{{ kynes_uid }}:{{ kynes_uid }}"
+    group_add:
+      - "{{ kynes_socket_gid }}"
+    labels:
+      # Kynes loads server.yml at startup. Recreate the container when it changes.
+      foo.wyrd.kynes-config: "{{ lookup('ansible.builtin.template', 'server.yml.j2') | hash('sha256') }}"
+      caddy: {{ kynes_name }}
+      caddy.import: openbao_tls
+      caddy.reverse_proxy: "{{ '{{' }}upstreams 8080{{ '}}' }}"
+      caddy.reverse_proxy.health_uri: /healthz
+    volumes:
+      - ./config:/etc/kynes:ro
+      # The homelab CA signs the Pocket ID issuer's certificate.
+      - /etc/ssl/certs/ca-certificates.crt:/etc/ssl/certs/ca-certificates.crt:ro
+      - type: bind
+        source: {{ kynes_data }}
+        target: /data
+        bind: { create_host_path: false }
+      - type: bind
+        source: {{ kynes_wyrwood_dir }}
+        target: /run/wyrwood
+        bind: { create_host_path: false }
+    # Wyrwood's default contract checks for both variables.
+    environment:
+      SSH_AUTH_SOCK: /run/wyrwood/ssh-agent.sock
+      VAULT_ADDR: unix:///run/wyrwood/vault.sock
+    networks:
+      - homelab
+
+networks:
+  homelab:
+    external: true

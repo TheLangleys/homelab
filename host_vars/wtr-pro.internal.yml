@@ -84,6 +84,8 @@ wyrwood_access_groups:
     gid: 1504
   - name: seek
     gid: 1505
+  - name: kynes
+    gid: 1506
 
 # One GitHub webhook each, at https://hooks.wyrd.team/github/<name>, with its own secret.
 trowel_github_orgs:

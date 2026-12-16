@@ -1,0 +1,23 @@
+# Managed by Ansible (homelab repo, role kynes).
+public-url: https://{{ kynes_name }}
+oidc:
+  issuer-url: {{ kynes_oidc_issuer }}
+  client-id: {{ kynes_oidc_client_id | to_json }}
+  client-secret:
+    vault:
+      mount: {{ kynes_vault_mount }}
+      path: {{ kynes_service_secret_path }}
+      key: oidc_client_secret
+cookie-key:
+  vault:
+    mount: {{ kynes_vault_mount }}
+    path: {{ kynes_service_secret_path }}
+    key: cookie_key
+vault:
+  # The Wyrwood socket supplies the token and namespace.
+  address: unix:///run/wyrwood/vault.sock
+  auth:
+    mode: none
+key-custody:
+  mount: {{ kynes_vault_mount }}
+  path-prefix: {{ kynes_vault_prefix }}
