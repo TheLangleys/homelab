@@ -99,6 +99,13 @@
   roles:
     - seek
 
+- name: Kynes service
+  hosts: kynes:&managed
+  become: true
+  tags: kynes
+  roles:
+    - kynes
+
 # After the gateway, which the agents send to.
 - name: OpenTelemetry agent
   hosts: docker:&managed
