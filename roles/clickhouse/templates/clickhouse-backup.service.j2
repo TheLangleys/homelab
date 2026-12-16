@@ -6,4 +6,6 @@ Requires=docker.service
 
 [Service]
 Type=oneshot
+# Leave time for the next daily timer if the current backup stops responding.
+TimeoutStartSec=20h
 ExecStart={{ clickhouse_dir }}/bin/maintenance backup
