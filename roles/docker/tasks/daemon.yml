@@ -24,3 +24,9 @@
         mode: "0644"
         validate: /usr/bin/dockerd --validate --config-file %s
       notify: Restart Docker
+
+# Flush right away so a later task failure cannot leave daemon.json on disk without restarting Docker.
+- name: Apply Docker daemon configuration immediately
+  ansible.builtin.meta: flush_handlers
+  tags:
+    - docker_daemon

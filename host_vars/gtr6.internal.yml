@@ -16,10 +16,12 @@ menagerie_github_apps:
     transit_key: gh-app-iradesa-automation
 
 # Cap BuildKit's build cache so devcontainer rebuilds don't fill the NVMe.
-# Docker's defaults scale with disk size (on 2 TB drives: ~171 GiB reserved, ~1.33 TiB max).
+# Docker's defaults scale with disk size (on 2 TB drives: ~171 GiB reserved, ~1.33 TiB max, ~342 GiB min free).
+# Setting any default threshold disables Docker's automatic defaults for the rest, so set all three explicitly.
 docker_daemon_config:
   builder:
     gc:
       enabled: true
       defaultReservedSpace: 20GB
       defaultMaxUsedSpace: 50GB
+      defaultMinFreeSpace: 340GB
