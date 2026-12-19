@@ -157,7 +157,7 @@ deck_keys:
           - "1572631454259609650" # text
           - "1569973932344352828" # forum
   - name: telepathy
-    public_key: ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFC3AmylT5wK/+BaKJXe/HV4Yd4OFNQY0GFjfQHNrdn9 deck:deck-teleport
+    public_key: ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFuYO9uEKm9ILOcqi5wX627nJbzzMiVzcZflK//Y6HjV deck:deck-telepathy
     grants:
       - bot: wyrdbot
         server: "1400937960475725824"
