@@ -28,6 +28,48 @@
     - "{{ menagerie_dir }}/config"
   register: menagerie_dirs
 
+- name: Inspect the current Menagerie container
+  community.docker.docker_container_info:
+    name: menagerie
+  register: menagerie_container
+
+- name: Inspect the Menagerie data volume before changing the image
+  community.docker.docker_volume_info:
+    name: menagerie_menagerie-data
+  register: menagerie_volume
+  when: >-
+    not menagerie_container.exists or
+    menagerie_container.container.Config.Image != 'ghcr.io/wyrd-company/menagerie:' ~ menagerie_version
+
+- name: Back up existing Menagerie data before writing the new Compose file
+  when:
+    - not ansible_check_mode
+    - menagerie_volume.exists | default(false)
+  block:
+    - name: Create a private Menagerie backup directory
+      ansible.builtin.file:
+        path: "{{ menagerie_backup_dir }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "0700"
+
+    - name: Verify a cold backup of the Menagerie volume
+      ansible.builtin.script:
+        cmd: >-
+          backup-volume.sh
+          {{ menagerie_backup_dir | quote }}
+          {{ menagerie_volume.volume.Name | quote }}
+          {{ menagerie_volume.volume.Mountpoint | quote }}
+          {{ (menagerie_container.container.Id if
+              menagerie_container.exists and menagerie_container.container.State.Running
+              else '') | quote }}
+      register: menagerie_backup
+
+    - name: Report the verified Menagerie backup location
+      ansible.builtin.debug:
+        msg: "{{ menagerie_backup.stdout | trim }}"
+
 # Left by the hand-made copy that came before this role.
 - name: Remove old files
   ansible.builtin.file:
@@ -61,6 +103,8 @@
   community.docker.docker_compose_v2:
     project_src: "{{ menagerie_dir }}"
     state: present
+    wait: true
+    wait_timeout: 120
   register: menagerie_start
   # A preview has only pretended to create the project directory on a first run.
   when: not (ansible_check_mode and menagerie_dirs is changed)
