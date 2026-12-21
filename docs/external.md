@@ -135,6 +135,8 @@ it asks for no Xolotl key policy and declares no policies, and takes its key's a
 `MENAGERIE_XOLOTL_KEY`, which Menagerie sets from `provisioning.xolotl.key-policy`. Earlier versions ask for the key
 policy (answer `devcontainer`).
 
+Before upgrading to Menagerie 0.6.0, back up the `menagerie_menagerie-data` Docker volume on each host and remove the `templates:` key and its entries from any existing configuration. Menagerie 0.5.4 already imported those registrations into the database. Once Toha 0.6.0 writes line 2 of a workspace's `.toha.json`, Menagerie 0.5.x can no longer read that workspace's applied template record.
+
 Backup repositories are also registered in Menagerie's interface (**Backups**) and kept in its data volume, from 0.5.1.
 The first start of 0.5.1 registered the config's `workspace-repository`, `https://github.com/wyrd-company/workspaces.git`,
 once and kept every existing workspace backing up to it; the key is gone from `config.yml.j2`. On a fresh volume,
