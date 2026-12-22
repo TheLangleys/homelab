@@ -91,6 +91,7 @@ wyrwood_access_groups:
 trowel_github_orgs:
   - wyrd-company
   - TheLangleys
+  - boblangley
 
 # Deck's Discord bot tokens are in mount kv, namespace wyrwood.
 deck_bots:
