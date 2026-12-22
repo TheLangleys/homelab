@@ -35,4 +35,4 @@ tar --create --gzip --acls --xattrs --numeric-owner --file "$archive" --director
 tar --compare --gzip --acls --xattrs --numeric-owner --file "$archive" --directory "$mountpoint"
 backup=${archive%.incomplete}
 mv -- "$archive" "$backup"
-printf 'Menagerie volume backup verified: %s\n' "$backup"
+printf '%s\n' "$backup"

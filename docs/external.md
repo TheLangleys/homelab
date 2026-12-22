@@ -41,6 +41,7 @@ Policies in `wyrwood` that Wyrwood bindings use are edited in Wyrwood's interfac
 | `homelab/accounts` | the people on each host | `accounts` |
 | `homelab/arcane` | `encryption_key` | `arcane` |
 | `homelab/b2/clickhouse` | `key_id`, `application_key` | `clickhouse` (archive and backups) |
+| `homelab/b2/menagerie` | `key_id`, `application_id` (the B2 application key value) | `menagerie` (pre-upgrade backups) |
 | `homelab/deck/host` | `private_key`: Deck's SSH host key (`deck-bootstrap.fish`) | Deck, through Wyrwood |
 | `homelab/clickhouse/<user>` | `password` | `clickhouse`, `otel_gateway` (`otel`), `grafana` (`reader`) |
 | `homelab/clickhouse/ssh-host` | `private_key`: ClickHouse's OpenSSH Ed25519 host key (`clickhouse-ssh-host.fish`) | `clickhouse`, when a user has `ssh_public_key` |
@@ -135,7 +136,7 @@ it asks for no Xolotl key policy and declares no policies, and takes its key's a
 `MENAGERIE_XOLOTL_KEY`, which Menagerie sets from `provisioning.xolotl.key-policy`. Earlier versions ask for the key
 policy (answer `devcontainer`).
 
-When the Menagerie image changes, Apply stops a running Menagerie container, archives its Docker data volume, verifies the archive, and starts the old container again before Compose applies the new image. Apply aborts the upgrade on that host if the backup fails and waits for Docker to report the replacement container healthy after Compose starts it. Archives are root-only under `/var/backups/menagerie` on each host, and Apply logs the archive path. An unchanged image and a new installation without a data volume skip the backup.
+When the Menagerie image changes, Apply stops a running Menagerie container, verifies a cold archive of its data volume, and starts the old container again. It uploads the archive to Backblaze B2 and compares a downloaded copy before writing the new Compose file. Apply aborts the upgrade on that host if the backup or B2 check fails. Apply logs the verified B2 object and version, then removes the local archive staged under `/var/backups/menagerie`. It keeps a staged archive if the B2 upload or verification fails. An unchanged image and a new installation without a data volume skip the backup.
 
 Menagerie 0.6.0 refuses the legacy `templates:` key. Ansible writes a configuration without it, and 0.5.4 already imported the registrations into the database. Once Toha 0.6.0 writes line 2 of a workspace's `.toha.json`, Menagerie 0.5.x can no longer read that workspace's applied template record. Workspace files live outside the Docker volume, so a rollback also needs a compatible copy of any affected record.
 
@@ -357,6 +358,8 @@ rules:
 | `backups/incr/` | 90 days | 1 day |
 | `backups/full/` | 98 days | 1 day |
 | `archive/` | never | 1 day |
+
+The private Menagerie bucket uses **Keep only the last version**. Each host writes to `<inventory-hostname>/latest.tar.gz`, so it has its own pre-upgrade rollback copy. Set the lifecycle when creating the bucket. Use a key scoped to that bucket with `readFiles` and `writeFiles`, and store it in `homelab/b2/menagerie`. Apply discovers the bucket from the key and leaves pruning to B2.
 
 ## GitHub
 
