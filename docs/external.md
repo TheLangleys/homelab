@@ -370,6 +370,7 @@ The private Menagerie bucket uses **Keep only the last version**. Each host writ
   `https://hooks.wyrd.team/github/TheLangleys`. Use the `webhook_secret` field at `homelab/trowel/github/TheLangleys`
   in OpenBao to sign deliveries. Select Pull requests, Issues, Issue comments, Releases, Deployments, Deployment
   statuses, and Packages.
+- For the `boblangley` account, configure the `mmenm-automation` GitHub App to send JSON webhook deliveries to `https://hooks.wyrd.team/github/boblangley`. Use the `webhook_secret` field at `homelab/trowel/github/boblangley` in the `wyrwood` OpenBao namespace.
 - The runner's GitHub App, `langley-homelab-runner`: owned by `TheLangleys` and installed on `TheLangleys/homelab`.
   Its key is Transit `gh-app-homelab-runner`; its ID and login (`langley-homelab-runner[bot]`) are in `homelab/runner`.
 
