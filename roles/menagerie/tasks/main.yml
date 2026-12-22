@@ -42,33 +42,10 @@
     menagerie_container.container.Config.Image != 'ghcr.io/wyrd-company/menagerie:' ~ menagerie_version
 
 - name: Back up existing Menagerie data before writing the new Compose file
+  ansible.builtin.include_tasks: backup.yml
   when:
     - not ansible_check_mode
     - menagerie_volume.exists | default(false)
-  block:
-    - name: Create a private Menagerie backup directory
-      ansible.builtin.file:
-        path: "{{ menagerie_backup_dir }}"
-        state: directory
-        owner: root
-        group: root
-        mode: "0700"
-
-    - name: Verify a cold backup of the Menagerie volume
-      ansible.builtin.script:
-        cmd: >-
-          backup-volume.sh
-          {{ menagerie_backup_dir | quote }}
-          {{ menagerie_volume.volume.Name | quote }}
-          {{ menagerie_volume.volume.Mountpoint | quote }}
-          {{ (menagerie_container.container.Id if
-              menagerie_container.exists and menagerie_container.container.State.Running
-              else '') | quote }}
-      register: menagerie_backup
-
-    - name: Report the verified Menagerie backup location
-      ansible.builtin.debug:
-        msg: "{{ menagerie_backup.stdout | trim }}"
 
 # Left by the hand-made copy that came before this role.
 - name: Remove old files
