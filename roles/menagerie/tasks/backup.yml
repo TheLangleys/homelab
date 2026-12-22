@@ -6,15 +6,28 @@
   become: false
   no_log: true
 
-- name: Authorize the Menagerie backup key with Backblaze
-  ansible.builtin.uri:
-    url: https://api.backblazeb2.com/b2api/v4/b2_authorize_account
-    url_username: "{{ menagerie_b2_key.key_id }}"
-    url_password: "{{ menagerie_b2_key.application_id }}"
-    force_basic_auth: true
-    follow_redirects: none
-  register: menagerie_b2_account
-  no_log: true
+- name: Check the Menagerie backup credentials and authorize with Backblaze
+  vars:
+    menagerie_b2_application_key: >-
+      {{ menagerie_b2_key.application_key | default(menagerie_b2_key.application_id | default(''), true) }}
+  block:
+    - name: Require the Menagerie backup key fields in OpenBao
+      ansible.builtin.assert:
+        that:
+          - menagerie_b2_key.key_id | default('', true) | length > 0
+          - menagerie_b2_application_key | length > 0
+        fail_msg: The homelab/b2/menagerie secret needs key_id and application_key (or application_id).
+        quiet: true
+
+    - name: Authorize the Menagerie backup key with Backblaze
+      ansible.builtin.uri:
+        url: https://api.backblazeb2.com/b2api/v4/b2_authorize_account
+        url_username: "{{ menagerie_b2_key.key_id }}"
+        url_password: "{{ menagerie_b2_application_key }}"
+        force_basic_auth: true
+        follow_redirects: none
+      register: menagerie_b2_account
+      no_log: true
 
 - name: Back up the Menagerie volume and verify the copy in Backblaze
   vars:

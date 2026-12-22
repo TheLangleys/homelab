@@ -41,7 +41,7 @@ Policies in `wyrwood` that Wyrwood bindings use are edited in Wyrwood's interfac
 | `homelab/accounts` | the people on each host | `accounts` |
 | `homelab/arcane` | `encryption_key` | `arcane` |
 | `homelab/b2/clickhouse` | `key_id`, `application_key` | `clickhouse` (archive and backups) |
-| `homelab/b2/menagerie` | `key_id`, `application_id` (the B2 application key value) | `menagerie` (pre-upgrade backups) |
+| `homelab/b2/menagerie` | `key_id`, `application_key` (also accepts `application_id`) | `menagerie` (pre-upgrade backups) |
 | `homelab/deck/host` | `private_key`: Deck's SSH host key (`deck-bootstrap.fish`) | Deck, through Wyrwood |
 | `homelab/clickhouse/<user>` | `password` | `clickhouse`, `otel_gateway` (`otel`), `grafana` (`reader`) |
 | `homelab/clickhouse/ssh-host` | `private_key`: ClickHouse's OpenSSH Ed25519 host key (`clickhouse-ssh-host.fish`) | `clickhouse`, when a user has `ssh_public_key` |
