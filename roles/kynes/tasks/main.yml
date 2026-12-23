@@ -49,6 +49,17 @@
       no_log: true
       diff: false
 
+    - name: Preserve the SQLite database before the Kynes schema upgrade
+      ansible.builtin.script:
+        cmd: >-
+          backup-before-schema-2.py
+          {{ (kynes_data ~ '/kynes.db') | quote }}
+          /var/backups/kynes/pre-schema-2.db
+          {{ kynes_image | quote }}
+      register: kynes_backup
+      changed_when: "'Verified Kynes schema-1 backup' in kynes_backup.stdout"
+      when: not ansible_check_mode
+
     - name: Write the Kynes Compose file
       ansible.builtin.template:
         src: compose.yml.j2
