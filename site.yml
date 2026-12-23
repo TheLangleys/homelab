@@ -106,6 +106,13 @@
   roles:
     - kynes
 
+- name: Kiroshi controller
+  hosts: kiroshi:&managed
+  become: true
+  tags: kiroshi
+  roles:
+    - kiroshi
+
 # After the gateway, which the agents send to.
 - name: OpenTelemetry agent
   hosts: docker:&managed
