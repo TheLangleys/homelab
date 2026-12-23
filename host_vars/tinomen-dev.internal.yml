@@ -22,7 +22,7 @@ workstation_swarm_peers:
   - { address: 192.168.0.45 }  # wtr-pro
 
 # Reviewed AUR package revision for the Wyrwood version in group_vars/all.yml.
-wyrwood_arch_aur_revision: ec73138d8bc23db3c919e1ae1bb62d2159454163
+wyrwood_arch_aur_revision: 42e210efe8b6cabbbfad62ee3dcd96d39f9f6075
 wyrwood_arch_pkgrel: 1
 wyrwood_access_groups:
   - name: tinomen
