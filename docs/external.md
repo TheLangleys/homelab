@@ -297,7 +297,7 @@ path "kv/data/homelab/kynes/operators/*" {
 }
 ```
 
-Caddy probes `/healthz` on the upstream, and Ansible checks the same endpoint through ingress after starting Compose. From a workspace, check `curl -fsS https://kynes.internal/healthz` for `{"status":"ok"}`. Sign in, confirm the operator handle, and issue a token. Set `KYNES_SERVICE_URL=https://kynes.internal` for the workspace CLI and verify the token. After restarting the container, confirm that the token remains in the live list and that Kynes can still sign as the same operator.
+The `/healthz` endpoint checks SQLite and OpenBao. Docker probes it inside the container, and Ansible checks it through Caddy after starting Compose. Caddy continues to route public token verification requests if the OpenBao check fails. From a workspace, check `curl -fsS https://kynes.internal/healthz` for `{"status":"ok"}`. Sign in, confirm the operator handle, and issue a token. Set `KYNES_SERVICE_URL=https://kynes.internal` for the workspace CLI and verify the token. After restarting the container, confirm that the token remains in the live list and that Kynes can still sign as the same operator.
 
 ## Kiroshi
 
