@@ -20,14 +20,15 @@ trowel_socket_gid: 1503
 # homelab/trowel/github/<name>, field webhook_secret, so one owner's secret is never another's. Each publishes
 # github.<owner>.<repo>.<event>.<action>: broad to specific, so a consumer selects with wildcards (one repo:
 # github.<owner>.<repo>.>; every PR: github.*.*.pull_request.>). A token the event lacks (the repo of an org event,
-# the action of a push) is `none`, and a `.` in a value becomes `_dot_`. The transform adds the three tokens as headers
-# X-Github-Owner, X-Github-Repo and X-Github-Action, beside GitHub's own. Bodies up to NATS's 8 MiB max_payload;
-# de-duplicated by GitHub's delivery ID.
+# the action of a push) is `none`, a `.` in a value becomes `_dot_`, and tokens are lowercased because GitHub owner
+# and repository names are case-insensitive while NATS subjects are case-sensitive. The transform adds the three tokens
+# as headers X-Github-Owner, X-Github-Repo and X-Github-Action, beside GitHub's own. Bodies up to NATS's 8 MiB
+# max_payload; de-duplicated by GitHub's delivery ID.
 trowel_github_orgs: []
 
 trowel_github_transform: |-
   (
-    $token := function($s) { $exists($s) and $s != "" ? $replace($string($s), ".", "_dot_") : "none" };
+    $token := function($s) { $exists($s) and $s != "" ? $lowercase($replace($string($s), ".", "_dot_")) : "none" };
     $owner := payload.repository.owner.login ? payload.repository.owner.login
       : payload.organization.login ? payload.organization.login
       : payload.installation.account.login;
