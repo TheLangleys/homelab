@@ -1,0 +1,40 @@
+# Managed by Ansible (homelab repo, role kiroshi).
+services:
+  kiroshi:
+    image: {{ kiroshi_image }}
+    container_name: kiroshi
+    restart: unless-stopped
+    # Wyrwood checks the numeric container user and the socket's access group.
+    user: "{{ kiroshi_uid }}:{{ kiroshi_uid }}"
+    group_add:
+      - "{{ kiroshi_socket_gid }}"
+    labels:
+      # Kiroshi loads config.yml at startup. Recreate the container when it changes.
+      foo.wyrd.kiroshi-config: "{{ lookup('ansible.builtin.template', 'config.yml.j2') | hash('sha256') }}"
+      caddy: {{ kiroshi_name }}
+      caddy.import: openbao_tls
+      caddy.reverse_proxy: "{{ '{{' }}upstreams 3780{{ '}}' }}"
+      caddy.reverse_proxy.health_uri: /healthz
+    volumes:
+      - ./config:/etc/kiroshi:ro
+      # Node.js ignores the OS trust store by default; mount the homelab root CA for Pocket ID OIDC discovery.
+      - /usr/local/share/ca-certificates/homelab-root.crt:/etc/ssl/certs/homelab-root.crt:ro
+      - type: bind
+        source: {{ kiroshi_data }}
+        target: /var/lib/kiroshi
+        bind: { create_host_path: false }
+      - type: bind
+        source: {{ kiroshi_wyrwood_dir }}
+        target: /run/wyrwood
+        bind: { create_host_path: false }
+    environment:
+      NODE_EXTRA_CA_CERTS: /etc/ssl/certs/homelab-root.crt
+      # Wyrwood's default contract checks for both variables.
+      SSH_AUTH_SOCK: /run/wyrwood/ssh-agent.sock
+      VAULT_ADDR: unix:///run/wyrwood/vault.sock
+    networks:
+      - homelab
+
+networks:
+  homelab:
+    external: true

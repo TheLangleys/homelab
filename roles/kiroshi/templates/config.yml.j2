@@ -1,0 +1,25 @@
+# Managed by Ansible (homelab repo, role kiroshi).
+role: controller
+state: /var/lib/kiroshi
+origin: {{ kiroshi_origin }}
+listen: {{ kiroshi_listen }}
+vault:
+  # The Wyrwood socket supplies the login and the namespace.
+  address: unix:///run/wyrwood/vault.sock
+  mount: {{ kiroshi_vault_mount }}
+  kv-version: 2
+  auth:
+    mode: none
+oidc:
+  issuer: {{ kiroshi_oidc_issuer }}
+  client-id: {{ kiroshi_oidc_client_id | to_json }}
+  client-secret:
+    vault:
+      path: {{ kiroshi_service_secret_path }}
+      key: oidc_client_secret
+owners:
+{% for owner in kiroshi_owners %}
+  - {{ owner | to_json }}
+{% endfor %}
+pairing-origins: {{ kiroshi_pairing_origins | to_json }}
+session-ttl: {{ kiroshi_session_ttl }}
