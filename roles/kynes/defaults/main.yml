@@ -1,7 +1,7 @@
 ---
 kynes_dir: /opt/docker/kynes
 kynes_data: /srv/kynes
-kynes_image: ghcr.io/wyrd-company/kynes:0.1.1@sha256:7289e8f27af8adc657d077302ff44921a2acea5899c907a0407f708aada56b5f
+kynes_image: ghcr.io/wyrd-company/kynes:0.1.3@sha256:341ad79df47c4c3ffe60870c3b066615792b0174c6b86181e516f08fa7700734
 kynes_name: kynes.internal
 kynes_oidc_issuer: https://pocketid.internal
 
