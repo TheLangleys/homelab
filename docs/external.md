@@ -315,7 +315,7 @@ path "kv/data/homelab/kiroshi/service" {
 }
 ```
 
-Caddy probes `/healthz` on the upstream, and Ansible checks `https://kiroshi.lan/healthz` after starting Compose. From a client that trusts the homelab CA, check `curl -fsS https://kiroshi.lan/healthz` for `{"status":"ok",...}` and inspect the Controller signing fingerprint on `wtr-pro` with `docker exec kiroshi kiroshi fingerprint --state /var/lib/kiroshi` before approving it in T3 Code Desktop. Direct server pairing is disabled by default (`pairing-origins: []`); enroll remote T3 Code servers through Kiroshi Agents ([Enroll and manage Kiroshi Agents](https://github.com/wyrd-company/kiroshi/blob/0.2.0/docs/user/manage-agents.md)).
+Caddy probes `/healthz` on the upstream, and Ansible checks `https://kiroshi.lan/healthz` after starting Compose. From a client that trusts the homelab CA, check `curl -fsS https://kiroshi.lan/healthz` for `{"status":"ok",...}` and inspect the Controller signing fingerprint on `wtr-pro` with `docker exec kiroshi kiroshi fingerprint --state /var/lib/kiroshi` before approving it in T3 Code Desktop. Because Kiroshi discovers Pocket ID on the first sign-in, `/healthz` alone does not verify CA trust for `https://pocketid.internal`, the OpenBao client secret, or owner access: connect T3 Code Desktop to `https://kiroshi.lan`, complete a Pocket ID sign-in, and confirm that a configured owner can open `/controller` (the Controller management page). Direct server pairing is disabled by default (`pairing-origins: []`); enroll remote T3 Code servers through Kiroshi Agents ([Enroll and manage Kiroshi Agents](https://github.com/wyrd-company/kiroshi/blob/0.2.0/docs/user/manage-agents.md)).
 
 ## Seek
 
