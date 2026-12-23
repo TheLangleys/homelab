@@ -14,7 +14,6 @@ services:
       caddy: {{ kynes_name }}
       caddy.import: openbao_tls
       caddy.reverse_proxy: "{{ '{{' }}upstreams 8080{{ '}}' }}"
-      caddy.reverse_proxy.health_uri: /healthz
     volumes:
       - ./config:/etc/kynes:ro
       # The homelab CA signs the Pocket ID issuer's certificate.
