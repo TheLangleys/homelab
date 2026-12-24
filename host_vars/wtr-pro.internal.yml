@@ -10,7 +10,8 @@ accounts_services:
 
 # NATS users (role nats) are user JWTs, each with its permissions, issued outside Ansible: admin, workspace,
 # xolotl (publishes xolotl.exchanges.>), clickhouse (consumes XOLOTL), trowel (publishes github.>), deck (its own
-# stream DECK and bucket deck-threads). Their .creds are in OpenBao at homelab/nats/<user>.
+# stream DECK and bucket deck-threads), gelato (subscribes gelato.admin.repo.*, publishes gelato.events.> and
+# _INBOX.>). Their .creds are in OpenBao at homelab/nats/<user>.
 
 # Xolotl's exchanges, with request and response bodies (50-150 KB a row), wait here until ClickHouse loads them.
 nats_streams:
@@ -88,6 +89,8 @@ wyrwood_access_groups:
     gid: 1506
   - name: kiroshi
     gid: 1507
+  - name: gelato
+    gid: 1508
 
 # One GitHub webhook each, at https://hooks.wyrd.team/github/<name>, with its own secret.
 trowel_github_orgs:

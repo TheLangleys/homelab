@@ -21,6 +21,7 @@ homelab's data live.
 | `wyrwood` | `transit` | Signing keys that never leave OpenBao, such as `homelab-ansible` (the `ansible` account's SSH key), `gh-app-homelab-runner` and each workspace's Deck identity, `deck-<workspace>` (`deck-client.fish`) |
 | `wyrwood` | `pki_services` | Homelab Services Intermediate CA, name-constrained to `.internal`. Role `homelab-services` issues server certificates for `*.internal`. Role `edge-workspace-client` issues the `edge.homelab.internal` client certificate. Both use EC P-256, 30 days, and DNS SANs |
 | `wyrwood` | `pki_xolotl_proxy` | Intermediate CA signed by root `pki`, with `permitted_dns_domains=daily-cloudcode-pa.googleapis.com`. Role `xolotl-forward-proxy` signs certificates for the forward proxy. Set up by `xolotl-proxy-pki.fish`; the intermediate expires 2027-12-11 |
+| `wyrwood` | `ssh` | SSH certificate authority for Gelato (`https://openbao.internal:8200/v1/wyrwood/ssh/public_key`, signing role `ssh/roles/gelato`) |
 
 ### Policies
 
@@ -56,7 +57,7 @@ Policies in `wyrwood` that Wyrwood bindings use are edited in Wyrwood's interfac
 | `homelab/menagerie` | `oidc_client_id`, and `<app>_app_id` for each GitHub App in `menagerie_github_apps`, such as `wyrd_automation_app_id` | `menagerie` |
 | `homelab/nats/nsc` | `tgz`: the nsc stores and keys (operator, accounts, users) | `nats-user.fish` |
 | `homelab/nats/server` | `resolver`: operator and account JWTs | `nats` |
-| `homelab/nats/<user>` | `creds` | `nats` (`admin`), `clickhouse` (`clickhouse`), Trowel (`trowel`) and Deck (`deck`), through Wyrwood |
+| `homelab/nats/<user>` | `creds` | `nats` (`admin`), `clickhouse` (`clickhouse`), Trowel (`trowel`), Deck (`deck`), and Gelato (`gelato`), through Wyrwood |
 | `homelab/ntfy` | `auth_users`, `auth_tokens` | ntfy's sidecar, through Wyrwood |
 | `homelab/ntfy/<admin>` | `password` | the ntfy admin, for the ntfy apps |
 | `homelab/ntfy/homelab` | `token` | publishers of topic `homelab` |
@@ -104,8 +105,9 @@ Controller `wyrwood.internal` (docker-infra); an agent on every Docker host. Bin
 | wtr-pro | compose `seek/seek`, directory `seek` | `seek`: read `kv/data/homelab/seek` | 1505 `seek` |
 | wtr-pro | compose `kynes/kynes`, directory `kynes` | `kynes`: read its service secret and create and read operator keys | 1506 `kynes` |
 | wtr-pro | compose `kiroshi/kiroshi`, directory `kiroshi` | `kiroshi`: read `kv/data/homelab/kiroshi/service` | 1507 `kiroshi` |
+| wtr-pro | compose `gelato/gelato`, directory `gelato` | `gelato`: read `kv/data/homelab/nats/gelato` | 1508 `gelato` |
 
-Access groups 1502 through 1507 are created by role `wyrwood_agent` (`wyrwood_access_groups`); on gtr6 the agent was
+Access groups 1502 through 1508 are created by role `wyrwood_agent` (`wyrwood_access_groups`); on gtr6 the agent was
 added to `workspaces` by hand.
 
 Menagerie chooses each gtr6 workspace's policies, on its Policies screen and each workspace's **Policies**; templates
@@ -230,10 +232,11 @@ user JWT:
 | `clickhouse` | the `XOLOTL` consumer `clickhouse`'s API and acks | `_INBOX.>` |
 | `trowel` | `github.>` | `_INBOX.>` |
 | `deck` | `deck.>`, `$KV.deck-threads.>`, `$JS.FC.>`, `$JS.API.INFO`, and the JetStream API of stream `DECK` and bucket `deck-threads` only (`deck-bootstrap.fish` lists them) | `_INBOX.>`, `$KV.deck-threads.>` |
+| `gelato` | `gelato.events.>`, `_INBOX.>` | `gelato.admin.repo.*` |
 
 To widen a user, `nats-user.fish <user> --update --pub ... --sub ...` adds subjects to its allow lists and issues a
 new JWT for the same key, written to `homelab/nats/<user>`. The service then needs it: Deck and Trowel read it at
-start (restart them); ClickHouse gets a copy at Apply (Apply). Xolotl doesn't read `homelab/nats/xolotl` but its own
+start (restart them); Gelato reads it on each NATS connection and Git hook push (reconnect or restart it); ClickHouse gets a copy at Apply (Apply). Xolotl doesn't read `homelab/nats/xolotl` but its own
 `xolotl/nats`, so copy the new creds there and restart it. It only adds, and it refuses a direction with no allow
 list (`admin` and `workspace`), where adding would restrict the user. Removing a subject means revoking the old JWT
 (`nsc revocations`).
@@ -316,6 +319,24 @@ path "kv/data/homelab/kiroshi/service" {
 ```
 
 Caddy probes `/healthz` on the upstream, and Ansible checks `https://kiroshi.lan/healthz` after starting Compose. From a client that trusts the homelab CA, check `curl -fsS https://kiroshi.lan/healthz` for `{"status":"ok",...}` and inspect the Controller signing fingerprint on `wtr-pro` with `docker exec kiroshi kiroshi fingerprint --state /var/lib/kiroshi` before approving it in T3 Code Desktop. Because Kiroshi discovers Pocket ID on the first sign-in, `/healthz` alone does not verify CA trust for `https://pocketid.internal`, the OpenBao client secret, or owner access: connect T3 Code Desktop to `https://kiroshi.lan`, complete a Pocket ID sign-in, and confirm that a configured owner can open `/controller` (the Controller management page). Direct server pairing is disabled by default (`pairing-origins: []`); enroll remote T3 Code servers through Kiroshi Agents ([Enroll and manage Kiroshi Agents](https://github.com/wyrd-company/kiroshi/blob/0.2.0/docs/user/manage-agents.md)).
+
+## Gelato
+
+Gelato runs on `wtr-pro.internal` as an SSH-only Git server on the `homelab` overlay at `ssh://gelato.internal:23231` (HTTP and the Git daemon are disabled; Prometheus metrics stay loopback-only at `127.0.0.1:23233/metrics` for the container health check). Role `gelato` manages its Compose project under `/opt/docker/gelato` and mounts `/srv/gelato` as `/gelato` (owned `65534:65534`, mode `0700`) for SQLite, repositories, and Gelato's SSH host and client keys. Gelato verifies user SSH certificates against the `wyrwood` namespace SSH CA at `https://openbao.internal:8200/v1/wyrwood/ssh/public_key` (pinned to `/usr/local/share/ca-certificates/homelab-root.crt`) and reads its NATS `.creds` from OpenBao KV v2 at `homelab/nats/gelato` (field `creds`) through its Wyrwood `vault.sock`.
+
+1. Confirm the `ssh` secrets engine in OpenBao namespace `wyrwood` has a signing role for Gelato certificates (such as `ssh/roles/gelato` with `allow_user_certificates=true`, `allowed_extensions=permit-pty`, and a bounded `ttl`/`max_ttl`) and verify `curl -fsS https://openbao.internal:8200/v1/wyrwood/ssh/public_key` returns the CA public key ([Run Gelato with OpenBao certificates](https://github.com/wyrd-company/gelato/blob/gelato@0.3.1/docs/user/run-gelato-with-openbao.md)).
+2. Issue NATS user `gelato` and store its `.creds` at `kv/homelab/nats/gelato` (namespace `wyrwood`): `fish scripts/openbao/nats-user.fish gelato --pub 'gelato.events.>,_INBOX.>' --sub 'gelato.admin.repo.*'`.
+3. Create the `gelato` Wyrwood policy with the HCL below.
+4. Merge the Ansible change and let the Apply workflow create the `gelato` access group (1508) on `wtr-pro`, validate and write `/opt/docker/gelato/config/config.yml`, and write `/opt/docker/gelato/compose.yml`. Until the Wyrwood socket exists, role `gelato` reports the missing binding and skips starting Compose.
+5. Bind compose `gelato/gelato` (directory `gelato`) on `wtr-pro` with policy `gelato` and access group 1508. Once the binding and `homelab/nats/gelato` secret are in place, run Apply from `main` with **Preview only** cleared.
+
+```hcl
+path "kv/data/homelab/nats/gelato" {
+  capabilities = ["read"]
+}
+```
+
+Docker probes `http://127.0.0.1:23233/metrics` inside the container, and Compose waits for the container to become healthy after starting (Gelato opens its stats listener only after loading OpenBao's SSH CA public key and connecting to `tls://nats.internal:4222` with the `.creds` read through Wyrwood). After deployment, check `docker logs gelato` on `wtr-pro` for `trusted SSH CA public keys changed` and `Starting NATS admin server`, sign a test admin certificate from `wyrwood/ssh`, and verify SSH sign-in (`ssh -p 23231 gelato.internal info`) and a repository push so the Git hook's Wyrwood/NATS TLS path is exercised end to end.
 
 ## Seek
 
