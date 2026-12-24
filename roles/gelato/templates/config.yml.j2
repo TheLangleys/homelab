@@ -1,0 +1,36 @@
+# Managed by Ansible (homelab repo, role gelato). Holds no secrets: NATS credentials are read through Wyrwood.
+name: {{ gelato_display_name }}
+data-path: /gelato
+
+ssh:
+  enabled: true
+  listen-addr: ":{{ gelato_ssh_port }}"
+  public-url: "ssh://{{ gelato_name }}:{{ gelato_ssh_port }}"
+
+git:
+  enabled: false
+
+http:
+  enabled: false
+
+stats:
+  enabled: true
+  listen-addr: "127.0.0.1:{{ gelato_stats_port }}"
+
+openbao:
+  enabled: true
+  public-key-url: {{ gelato_openbao_public_key_url }}
+  ca-cert-path: /etc/ssl/certs/homelab-root.crt
+
+nats:
+  enabled: true
+  url: {{ gelato_nats_url }}
+  subject-prefix: {{ gelato_nats_subject_prefix }}
+  admin-queue: {{ gelato_nats_admin_queue }}
+  creds:
+    vault:
+      # The Wyrwood socket supplies the login and namespace.
+      address: unix:///run/wyrwood/vault.sock
+      mount: {{ gelato_vault_mount }}
+      path: {{ gelato_nats_creds_path }}
+      key: {{ gelato_nats_creds_key }}

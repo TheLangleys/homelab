@@ -1,0 +1,48 @@
+# Managed by Ansible (homelab repo, role gelato).
+services:
+  gelato:
+    image: {{ gelato_image }}
+    container_name: {{ gelato_container }}
+    restart: unless-stopped
+    # Wyrwood checks the numeric container user and the socket's access group.
+    user: "{{ gelato_uid }}:{{ gelato_uid }}"
+    group_add:
+      - "{{ gelato_socket_gid }}"
+    labels:
+      # Gelato loads config.yml at startup. Recreate the container when it changes.
+      foo.wyrd.gelato-config: "{{ lookup('ansible.builtin.template', 'config.yml.j2') | hash('sha256') }}"
+    volumes:
+      # A directory, not the file: Ansible replaces the file, and a file mount would keep the old one.
+      - ./config:/etc/gelato:ro
+      # The host bundle includes the homelab root CA (for tls://nats.internal:4222).
+      - /etc/ssl/certs/ca-certificates.crt:/etc/ssl/certs/ca-certificates.crt:ro
+      # Pin OpenBao SSH CA public-key fetches strictly to the homelab root CA.
+      - /usr/local/share/ca-certificates/homelab-root.crt:/etc/ssl/certs/homelab-root.crt:ro
+      - type: bind
+        source: {{ gelato_data }}
+        target: /gelato
+        bind: { create_host_path: false }
+      - type: bind
+        source: {{ gelato_wyrwood_dir }}
+        target: /run/wyrwood
+        bind: { create_host_path: false }
+    environment:
+      GELATO_CONFIG: /etc/gelato/config.yml
+      HOME: /gelato
+      # Wyrwood's default contract checks for both variables.
+      SSH_AUTH_SOCK: /run/wyrwood/ssh-agent.sock
+      VAULT_ADDR: unix:///run/wyrwood/vault.sock
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:{{ gelato_stats_port }}/metrics"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    networks:
+      homelab:
+        aliases:
+          - {{ gelato_name }}
+
+networks:
+  homelab:
+    external: true

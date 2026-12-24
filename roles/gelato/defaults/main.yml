@@ -1,0 +1,24 @@
+---
+gelato_dir: /opt/docker/gelato
+gelato_data: /srv/gelato
+gelato_image: ghcr.io/wyrd-company/gelato:0.3.1@sha256:e53f77e1d2bebc020077e903b8b00893d87acd731c2d19476b4fa9b6faa5d766
+gelato_container: gelato
+gelato_display_name: Gelato
+gelato_name: gelato.internal
+gelato_ssh_port: 23231
+gelato_stats_port: 23233
+
+gelato_openbao_public_key_url: https://openbao.internal:8200/v1/wyrwood/ssh/public_key
+
+gelato_nats_url: tls://nats.internal:4222
+gelato_nats_subject_prefix: gelato
+gelato_nats_admin_queue: gelato-admin
+
+# The image (Alpine) has no custom user. UID 65534 (`nobody`) exists in Alpine's /etc/passwd so
+# OpenSSH client commands work, and is numeric so Wyrwood can verify socket group access.
+gelato_uid: 65534
+gelato_socket_gid: 1508
+gelato_wyrwood_dir: "/run/wyrwood/containers/{{ gelato_container }}"
+gelato_vault_mount: kv
+gelato_nats_creds_path: homelab/nats/gelato
+gelato_nats_creds_key: creds
