@@ -61,6 +61,20 @@ python3 -m venv ~/.local/share/venvs/ansible
 ~/.local/share/venvs/ansible/bin/ansible-playbook site.yml --skip-tags runner
 ```
 
+### Docker memory pressure on Ubuntu
+
+The Docker role starts `systemd-oomd` on Ubuntu. Docker uses `docker-containers.slice` as the default cgroup parent for containers. `systemd-oomd` can kill an eligible container cgroup when full memory pressure in that slice stays above 50% for Ubuntu's default 20 seconds, or when host memory and swap usage both exceed the default 90%. Docker restart policies and Swarm determine which workloads come back. Containers with an explicit cgroup parent elsewhere and build steps run by the Docker daemon's built-in BuildKit driver are outside this slice. A build can contribute to memory pressure while a running container is selected for termination.
+
+Installing `systemd-oomd` can also upgrade the host's systemd packages to the matching Ubuntu version. The first Apply restarts Docker one host at a time where `daemon.json` changes. Running containers on those hosts can be interrupted. The Apply workflow previews daemon changes on `docker-infra` because its runner is a Docker container on that host. After Apply completes, run the following from a workstation during a maintenance window. This restarts Docker on `docker-infra`, including the runner and the services it hosts.
+
+```sh
+ansible-playbook site.yml --limit docker-infra.internal --tags docker_oomd,docker_daemon
+```
+
+After the rollout, use `sudo oomctl` to check that the slice is monitored and `systemd-cgls --unit docker-containers.slice` to check that running containers are in it.
+
+For rollback, revert the Ansible change first so the next Apply stops enforcing the policy. On each migrated host, restore the previous `daemon.json` or remove `cgroup-parent`, then restart Docker during a maintenance window. After the containers have left the slice, remove its unit and run `systemctl daemon-reload`. To roll back the service as well, run `sudo systemctl disable --now systemd-oomd.socket systemd-oomd.service`.
+
 ## Adding a host
 
 A fresh host has only the installer's account and a password, so its first step is by hand. As that account, with `sudo`:
