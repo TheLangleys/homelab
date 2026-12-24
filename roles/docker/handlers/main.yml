@@ -7,3 +7,4 @@
   ansible.builtin.systemd_service:
     name: docker
     state: restarted
+  when: not (docker_daemon_defer_on_runner | bool and 'runners' in group_names)

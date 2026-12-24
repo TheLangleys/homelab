@@ -2,8 +2,11 @@
 - name: Configure the Docker daemon
   tags:
     - docker_daemon
+  vars:
+    docker_daemon_effective_config: "{{ docker_daemon_config | combine(docker_daemon_required_config | default({})) }}"
+    docker_daemon_preview_on_runner: "{{ docker_daemon_defer_on_runner | bool and 'runners' in group_names }}"
   when:
-    - docker_daemon_config | default({}) | length > 0
+    - docker_daemon_effective_config | length > 0
     - not (docker_previewed_only | default(false))
   block:
     - name: Ensure /etc/docker exists
@@ -13,17 +16,27 @@
         owner: root
         group: root
         mode: "0755"
+      check_mode: "{{ ansible_check_mode or docker_daemon_preview_on_runner }}"
 
-    # BuildKit GC settings are only read on daemon startup (SIGHUP does not reload them).
+    # The cgroup parent and BuildKit GC settings are read on daemon startup.
     - name: Write the Docker daemon configuration
       ansible.builtin.copy:
-        content: "{{ docker_daemon_config | to_nice_json(indent=2) }}\n"
+        content: "{{ docker_daemon_effective_config | to_nice_json(indent=2) }}\n"
         dest: /etc/docker/daemon.json
         owner: root
         group: root
         mode: "0644"
         validate: /usr/bin/dockerd --validate --config-file %s
+      check_mode: "{{ ansible_check_mode or docker_daemon_preview_on_runner }}"
+      register: docker_daemon_config_file
       notify: Restart Docker
+
+    - name: Report pending daemon changes on the Apply runner
+      ansible.builtin.debug:
+        msg: Run site.yml from a workstation with --limit {{ inventory_hostname }} --tags docker_oomd,docker_daemon.
+      when:
+        - docker_daemon_config_file is changed
+        - docker_daemon_preview_on_runner
 
 # Flush right away so a later task failure cannot leave daemon.json on disk without restarting Docker.
 - name: Apply Docker daemon configuration immediately

@@ -52,6 +52,7 @@ jobs:
         run: >-
           ansible-playbook site.yml --skip-tags runner
           -e ansible_user=ansible
+          -e docker_daemon_defer_on_runner=true
           -e ansible_hashi_vault_url=http://127.0.0.1:8200
           -e ansible_hashi_vault_auth_method=none
           ${{ github.event_name == 'schedule' && '--limit edge,wyrd --tags edge,wyrd' || '' }}

@@ -61,6 +61,18 @@ python3 -m venv ~/.local/share/venvs/ansible
 ~/.local/share/venvs/ansible/bin/ansible-playbook site.yml --skip-tags runner
 ```
 
+### Docker memory pressure on Ubuntu
+
+The Docker role starts `systemd-oomd` on Ubuntu. Docker uses `docker-containers.slice` as the default cgroup parent for containers. `systemd-oomd` can kill an eligible container cgroup when full memory pressure in that slice stays above 50% for Ubuntu's default 20 seconds, or when host memory and swap usage both exceed the default 90%. Docker restart policies and Swarm determine which workloads come back. A container with an explicit cgroup parent outside this slice is outside this policy.
+
+Installing `systemd-oomd` can also upgrade the host's systemd packages to the matching Ubuntu version. The first Apply restarts Docker one host at a time where `daemon.json` changes. Running containers on those hosts can be interrupted. The Apply workflow previews daemon changes on `docker-infra` because its runner is a Docker container on that host. After Apply completes, run the following from a workstation during a maintenance window. This restarts Docker on `docker-infra`, including the runner and the services it hosts.
+
+```sh
+ansible-playbook site.yml --limit docker-infra.internal --tags docker_oomd,docker_daemon
+```
+
+After the rollout, use `sudo oomctl` to check that the slice is monitored and `systemd-cgls --unit docker-containers.slice` to check that running containers are in it.
+
 ## Adding a host
 
 A fresh host has only the installer's account and a password, so its first step is by hand. As that account, with `sudo`:

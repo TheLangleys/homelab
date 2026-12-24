@@ -47,8 +47,16 @@
   ansible.builtin.set_fact:
     docker_previewed_only: "{{ ansible_check_mode and docker_repo is changed }}"
 
+- name: Configure userspace OOM protection for Ubuntu containers
+  ansible.builtin.import_tasks: oomd.yml
+  when: ansible_facts.distribution == 'Ubuntu'
+  tags: docker_oomd
+
 - name: Configure the Docker daemon
   ansible.builtin.import_tasks: daemon.yml
+  vars:
+    docker_daemon_required_config: >-
+      {{ {'cgroup-parent': docker_oomd_slice_name} if ansible_facts.distribution == 'Ubuntu' else {} }}
 
 - name: Join the Swarm
   ansible.builtin.import_tasks: swarm.yml

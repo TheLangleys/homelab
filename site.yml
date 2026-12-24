@@ -8,6 +8,7 @@
 - name: Docker
   hosts: docker:&managed
   become: true
+  serial: 1
   roles:
     - docker
 
