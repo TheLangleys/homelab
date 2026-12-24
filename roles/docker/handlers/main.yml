@@ -4,6 +4,7 @@
     update_cache: true
 
 - name: Restart Docker
+  throttle: 1
   ansible.builtin.systemd_service:
     name: docker
     state: restarted

@@ -26,5 +26,6 @@
     name: systemd-oomd.service
     daemon_reload: true
     enabled: true
-    state: started
+    # Ubuntu starts oomd before reloading its D-Bus policy during package installation.
+    state: "{{ 'restarted' if docker_oomd_package is changed else 'started' }}"
   when: not (ansible_check_mode and docker_oomd_package is changed)
