@@ -1,7 +1,7 @@
 ---
 kiroshi_dir: /opt/docker/kiroshi
 kiroshi_data: /srv/kiroshi
-kiroshi_image: ghcr.io/wyrd-company/kiroshi:0.2.0@sha256:7c4bbe7fbd13906ed36e28944e1868862f75a542033a3f276954f2ce17a1ec0a
+kiroshi_image: ghcr.io/wyrd-company/kiroshi:0.3.0@sha256:017a494032ba71dcfccfe1e7af25ddc8b2e6a8cad33df9b254aad98c4465993e
 kiroshi_name: kiroshi.lan
 kiroshi_origin: "https://{{ kiroshi_name }}"
 kiroshi_listen: 0.0.0.0:3780
