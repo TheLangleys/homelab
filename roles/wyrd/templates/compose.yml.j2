@@ -27,7 +27,7 @@ services:
       homelab:
 
   xolotl:
-    image: ghcr.io/wyrd-company/xolotl:{{ wyrd_xolotl_version }}
+    image: {{ wyrd_xolotl_image }}
     container_name: xolotl
     restart: unless-stopped
     labels:
