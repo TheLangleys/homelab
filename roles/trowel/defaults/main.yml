@@ -7,7 +7,7 @@
 # (homelab/nats/trowel, field creds) and each webhook's secret from OpenBao through vault.sock, at startup and on
 # reload. Nothing secret is in its environment or on disk. The streams its webhooks publish to are role nats's.
 trowel_dir: /opt/docker/trowel
-trowel_version: 0.4.0
+trowel_version: 0.4.1
 trowel_name: trowel.internal
 trowel_container: trowel
 trowel_wyrwood_dir: "/run/wyrwood/containers/{{ trowel_container }}"
