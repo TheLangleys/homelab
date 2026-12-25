@@ -5,7 +5,7 @@
 # of the KV secret homelab/seek per setting, once at start and again every seek_secret_refresh_seconds. Seek sends no
 # credential; the container's vault.sock supplies its own and the namespace (wyrwood). Nothing secret is on disk.
 seek_dir: /opt/docker/seek
-seek_version: "0.4.0"
+seek_version: "0.4.1"
 seek_name: seek.internal
 seek_container: seek
 seek_socket_gid: 1505
