@@ -1,0 +1,4 @@
+---
+# Turing Pi RK1 (arm64, 32 GB), Ubuntu 26.04 with Armbian's RK1 kernel. Docker Swarm worker for Arcane.
+# The boot files live on eMMC. The system and /srv live on a 500 GB NVMe SSD.
+# No uid-1000 account.
