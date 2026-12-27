@@ -7,6 +7,10 @@ wyrd_data: /srv/wyrd
 # 0.8.0 needs Xolotl's ClickHouse tables at schema 2 (role clickhouse) before it starts.
 wyrd_xolotl_version: 0.8.4
 
+# Copies of the controller's state, made before its version changes (tasks/backup.yml). The newest are kept.
+wyrd_backup_dir: "{{ wyrd_data }}/wyrwood/backups"
+wyrd_backup_keep: 3
+
 # Installation identifiers, read from OpenBao: wyrwood_role_id, wyrwood_client_id, xolotl_client_id.
 wyrd_ids_path: homelab/wyrd
 
