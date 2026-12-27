@@ -45,7 +45,7 @@ A host Apply could not reach keeps its old agent. Run Apply again once the host 
 
 ## The backup
 
-Before it starts a different version, [role `wyrd`](../roles/wyrd/tasks/backup.yml) stops the controller, archives `/srv/wyrd/wyrwood/state` into `/srv/wyrd/wyrwood/backups` on docker-infra, and starts the old controller again. If the archive fails, the old controller keeps running and Apply stops before any upgrade.
+Before it starts a different version, [role `wyrd`](../roles/wyrd/tasks/backup.yml) stops the controller, archives `/srv/wyrd/wyrwood/state` into `/srv/wyrd/wyrwood/backups` on docker-infra, and starts the old controller again. If the archive fails, the old controller keeps running, and Apply stops there with no agent upgraded.
 
 The archive is named `state-<time>-before-<version>-<random>.tar.gz`. The newest three are kept. They hold the controller's database, event log and SSH host key, are readable by root only, and stay on that host.
 
