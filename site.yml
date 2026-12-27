@@ -44,9 +44,17 @@
     - wyrd
 
 # Agents after the controller: a running agent keeps its sockets and tokens while the controller changes, and the runner
-# signs in and reads OpenBao through one (docs/wyrwood-upgrade.md).
+# signs in and reads OpenBao through one (docs/wyrwood-upgrade.md). One agent goes first: the others are upgraded only
+# once it holds a token from the new controller.
+- name: Wyrwood agent on the canary host
+  hosts: wyrwood_canary:&managed
+  become: true
+  tags: wyrwood_agent
+  roles:
+    - wyrwood_agent
+
 - name: Wyrwood agent
-  hosts: wyrwood_agents:&managed:!runners
+  hosts: wyrwood_agents:&managed:!wyrwood_canary:!runners
   become: true
   tags: wyrwood_agent
   roles:

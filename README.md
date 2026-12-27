@@ -55,7 +55,7 @@ To apply only automation SSH authorized keys, without reading secrets or changin
 
 ```sh
 python3 -m venv ~/.local/share/venvs/ansible
-~/.local/share/venvs/ansible/bin/pip install ansible-core
+~/.local/share/venvs/ansible/bin/pip install ansible-core hvac
 ~/.local/share/venvs/ansible/bin/ansible-galaxy collection install -r requirements.yml
 
 ~/.local/share/venvs/ansible/bin/ansible-playbook site.yml --check --diff --skip-tags runner   # preview

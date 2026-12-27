@@ -21,9 +21,14 @@ The version must be published as the image `ghcr.io/wyrd-company/wyrwood`, in th
 ## What Apply does
 
 1. **Controller** (docker-infra). When the version is about to change, it [backs up the state](#the-backup), then starts the new version.
-2. **Agents on every Ubuntu host except docker-infra.** An agent is upgraded only once the controller runs the new version and answers on `wyrwood.internal:2222`. Otherwise Apply fails there and the agent keeps running as it is.
-3. **docker-infra's agent**, last. Apply then waits until the run can sign in over SSH and read OpenBao again.
-4. **tinomen-dev's agent**, in the workstation play, under the same condition.
+2. **The canary's agent** (wtr-pro, inventory group `wyrwood_canary`).
+3. **Agents on every other Ubuntu host except docker-infra.**
+4. **docker-infra's agent**, last. Apply then waits until the run can sign in over SSH and read OpenBao again.
+5. **tinomen-dev's agent**, in the workstation play.
+
+An agent is upgraded only once the controller runs the new version and answers on `wyrwood.internal:2222`. After the canary, it also needs the canary's agent to run the new version and hold a token, which shows that the new controller issues them. Otherwise Apply fails there and the agent keeps running as it is. A controller that cannot issue tokens therefore costs the canary's containers their access, and nothing else: the runner keeps its own, so the fix is still a merge.
+
+While the canary is down, no other agent is upgraded.
 
 When the version is unchanged, Apply does not back up the controller or upgrade an agent.
 
@@ -39,7 +44,7 @@ An agent restart drops its tokens, so a restarted agent needs a controller that 
 
 ## When Apply fails part way
 
-Fix the cause and run Apply again from `main` with **Preview only** cleared. The daily run applies only the edge and controller plays, so it does not finish an agent upgrade.
+Fix the cause and run Apply again from `main` with **Preview only** cleared. The daily run does not finish an upgrade: it applies only the edge and controller plays, and the controller play fails instead of changing the version by itself.
 
 A host Apply could not reach keeps its old agent. Run Apply again once the host is back, before its tokens expire or it restarts.
 
@@ -51,16 +56,23 @@ The archive is named `state-<time>-before-<version>-<random>.tar.gz`. The newest
 
 ## Go back to the earlier version
 
-An earlier controller refuses a database a newer one has moved, so going back restores the backup. Read [what a restore does not undo](https://github.com/wyrd-company/wyrwood/blob/0.7.3/docs/user/install.md#go-back-to-an-earlier-version). Run these from a [workstation](../README.md#run), which uses your own SSH key and OpenBao token and needs nothing from Wyrwood.
+An earlier controller refuses a database a newer one has moved, so going back restores the backup. Read [what a restore does not undo](https://github.com/wyrd-company/wyrwood/blob/0.7.3/docs/user/install.md#go-back-to-an-earlier-version). Run these from a [workstation](../README.md#run), with its Ansible environment, which uses your own SSH key and OpenBao token and needs nothing from Wyrwood.
 
-1. Stop Apply from deploying while you work, and let a running one finish:
+1. Stop Apply from deploying while you work:
 
    ```sh
    gh workflow disable apply.yml -R TheLangleys/homelab
    ```
 
-2. Merge a pull request that reverts the version pins, and check out that `main`.
-3. On docker-infra (`ssh agent@docker-infra.internal`), stop the controller and restore the newest archive named `before-<the version you are leaving>`:
+2. A disabled workflow keeps the runs already queued, and each deploys the commit it was queued for. List the unfinished runs, cancel every one that has not started, let a running one finish, and go on once the list is empty:
+
+   ```sh
+   gh run list -R TheLangleys/homelab --workflow apply.yml --all --json databaseId,status --jq '.[] | select(.status != "completed")'
+   gh run cancel <id> -R TheLangleys/homelab
+   ```
+
+3. Merge a pull request that reverts the upgrade, the version pins and any configuration changed with them, and check out that `main`.
+4. On docker-infra (`ssh agent@docker-infra.internal`), stop the controller and restore the newest archive named `before-<the version you are leaving>`:
 
    ```sh
    sudo docker stop wyrwood
@@ -71,25 +83,26 @@ An earlier controller refuses a database a newer one has moved, so going back re
    sudo tar --extract --gzip --acls --xattrs --numeric-owner --file wyrwood/backups/<archive> --directory wyrwood/state
    ```
 
-4. Start the earlier controller:
-
-   ```sh
-   ansible-playbook site.yml --limit docker-infra.internal --tags wyrd
-   ```
-
 5. Downgrade the Ubuntu agents. The playbook does not downgrade a package:
 
    ```sh
-   ansible wyrwood_agents --become -m ansible.builtin.apt -a 'name=wyrwood=<earlier version> allow_downgrade=true update_cache=true'
+   ~/.local/share/venvs/ansible/bin/ansible wyrwood_agents --become -m ansible.builtin.apt -a 'name=wyrwood=<earlier version> allow_downgrade=true update_cache=true'
    ```
 
-6. Downgrade tinomen-dev's agent:
+6. Start the earlier controller. The same run starts any agent the downgrade left stopped:
 
    ```sh
-   ansible-playbook site.yml --limit tinomen-dev.internal
+   ~/.local/share/venvs/ansible/bin/ansible-playbook site.yml --tags wyrd,wyrwood_agent
    ```
 
-7. Turn Apply on and run it:
+7. Downgrade tinomen-dev's agent:
+
+   ```sh
+   ~/.local/share/venvs/ansible/bin/ansible-playbook site.yml --limit tinomen-dev.internal
+   ```
+
+8. Check that the runner has its token: on docker-infra, `sudo wyrwood agent containers` shows `homelab-runner` with a valid token.
+9. Turn Apply on and run it:
 
    ```sh
    gh workflow enable apply.yml -R TheLangleys/homelab
@@ -100,7 +113,7 @@ An earlier controller refuses a database a newer one has moved, so going back re
 
 Apply fails at **Wait until this run can sign in over SSH** or **Wait until this run can read OpenBao**, and later Apply jobs stay queued, because the runner needs OpenBao to register.
 
-From a workstation, sign in to docker-infra and look:
+From a [workstation](../README.md#run), sign in to docker-infra and look:
 
 ```sh
 ssh agent@docker-infra.internal
@@ -111,8 +124,8 @@ sudo docker logs --tail 100 wyrwood
 
 | What you find | What to do |
 | --- | --- |
-| The controller does not stay up | Read its log. Fix its configuration by pull request and run `ansible-playbook site.yml --limit docker-infra.internal --tags wyrd`, or [go back](#go-back-to-the-earlier-version) |
-| The agent and controller versions differ | `ansible-playbook site.yml --limit docker-infra.internal --tags wyrd,wyrwood_agent` |
+| The controller does not stay up, or logs `openbao login failed` | Fix the cause its log names, by pull request if it is configuration, and run `~/.local/share/venvs/ansible/bin/ansible-playbook site.yml --tags wyrd,wyrwood_agent`, or [go back](#go-back-to-the-earlier-version) |
+| The agent and controller versions differ | `~/.local/share/venvs/ansible/bin/ansible-playbook site.yml --tags wyrd,wyrwood_agent` |
 | The versions match and the agent is not connected or holds no token | `sudo systemctl restart wyrwood-agent` |
 
 When the agent holds the runner's token again, run `sudo docker restart homelab-runner` if the queued job does not start, then run Apply as above.
