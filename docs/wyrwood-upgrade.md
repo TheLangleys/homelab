@@ -26,7 +26,7 @@ The version must be published as the image `ghcr.io/wyrd-company/wyrwood`, in th
 4. **docker-infra's agent**, last. Apply then waits until the run can sign in over SSH and read OpenBao again.
 5. **tinomen-dev's agent**, in the workstation play.
 
-An agent is upgraded only once the controller runs the new version and answers on `wyrwood.internal:2222`. After the canary, it also needs the canary's agent to run the new version and hold a token, which shows that the new controller issues them. Otherwise Apply fails there and the agent keeps running as it is. A controller that cannot issue tokens therefore costs the canary's containers their access, and nothing else: the runner keeps its own, so the fix is still a merge.
+An agent is upgraded only once the controller runs the new version and answers on `wyrwood.internal:2222`. After the canary, it also needs the canary's agent to run the new version and hold a token, which shows that the new controller issues them. Otherwise Apply fails there and the agent keeps running as it is. A controller that cannot issue tokens therefore costs the canary's containers their access at once. The other agents, the runner's among them, keep the tokens they hold until those expire, so a fix merged in that time still needs nothing by hand.
 
 While the canary is down, no other agent is upgraded.
 
@@ -44,7 +44,7 @@ An agent restart drops its tokens, so a restarted agent needs a controller that 
 
 ## When Apply fails part way
 
-Fix the cause and run Apply again from `main` with **Preview only** cleared. The daily run does not finish an upgrade: it applies only the edge and controller plays, and the controller play fails instead of changing the version by itself.
+If it failed at **Require the canary's agent to run the new version and hold a token**, read the controller's log: `sudo docker logs --tail 100 wyrwood` on docker-infra. Fix the cause and run Apply again from `main` with **Preview only** cleared. The daily run does not finish an upgrade: it applies only the edge and controller plays, and the controller play fails instead of changing the version by itself.
 
 A host Apply could not reach keeps its old agent. Run Apply again once the host is back, before its tokens expire or it restarts.
 
