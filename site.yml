@@ -60,10 +60,7 @@
   roles:
     - wyrwood_agent
   post_tasks:
-    # An open connection would hide that the agent can't sign yet.
-    - name: Close the SSH connection
-      ansible.builtin.meta: reset_connection
-
+    # wait_for_connection drops the open connection before each try, so it passes only once the agent signs a new login.
     - name: Wait until this run can sign in over SSH
       ansible.builtin.wait_for_connection:
         timeout: 300
