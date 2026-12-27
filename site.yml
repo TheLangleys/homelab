@@ -17,13 +17,6 @@
   roles:
     - docker_agent
 
-- name: Wyrwood agent
-  hosts: wyrwood_agents:&managed
-  become: true
-  tags: wyrwood_agent
-  roles:
-    - wyrwood_agent
-
 - name: Network edge
   hosts: edge:&managed
   become: true
@@ -49,6 +42,53 @@
   tags: wyrd
   roles:
     - wyrd
+
+# Agents after the controller: a running agent keeps its sockets and tokens while the controller changes, and the runner
+# signs in and reads OpenBao through one (docs/wyrwood-upgrade.md). One agent goes first: the others are upgraded only
+# once it holds a token from the new controller.
+- name: Wyrwood agent on the canary host
+  hosts: wyrwood_canary:&managed
+  become: true
+  tags: wyrwood_agent
+  roles:
+    - wyrwood_agent
+
+- name: Wyrwood agent
+  hosts: wyrwood_agents:&managed:!wyrwood_canary:!runners
+  become: true
+  tags: wyrwood_agent
+  roles:
+    - wyrwood_agent
+
+# Last: while the runner's own agent restarts, this run can't sign a new SSH login or read OpenBao.
+- name: Wyrwood agent on the runner's host
+  hosts: wyrwood_agents:&runners:&managed
+  become: true
+  tags: wyrwood_agent
+  roles:
+    - wyrwood_agent
+  post_tasks:
+    # wait_for_connection drops the open connection before each try, so it passes only once the agent signs a new login.
+    - name: Wait until this run can sign in over SSH
+      ansible.builtin.wait_for_connection:
+        timeout: 300
+
+    # Any secret this run may read shows that it can read OpenBao.
+    - name: Wait until this run can read OpenBao
+      community.hashi_vault.vault_kv2_get:
+        url: "{{ ansible_hashi_vault_url }}"
+        auth_method: "{{ ansible_hashi_vault_auth_method }}"
+        namespace: "{{ ansible_hashi_vault_namespace }}"
+        ca_cert: "{{ ansible_hashi_vault_ca_cert }}"
+        engine_mount_point: kv
+        path: homelab/runner
+      delegate_to: localhost
+      become: false
+      register: wyrwood_openbao_read
+      until: wyrwood_openbao_read is succeeded
+      retries: 30
+      delay: 10
+      no_log: true
 
 - name: NATS
   hosts: nats:&managed

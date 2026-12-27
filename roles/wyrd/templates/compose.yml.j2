@@ -1,7 +1,7 @@
 # Managed by Ansible (homelab repo, role wyrd).
 services:
   wyrwood:
-    image: ghcr.io/wyrd-company/wyrwood:{{ wyrwood_version }}
+    image: {{ wyrwood_controller_image }}
     container_name: wyrwood
     restart: unless-stopped
     environment:

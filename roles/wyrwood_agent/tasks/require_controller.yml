@@ -1,0 +1,44 @@
+---
+# An upgraded agent restarts without tokens, and only a controller that talks to its version and can log in to OpenBao
+# gives it new ones. So an agent is upgraded once the controller runs that version and answers, and, after the canary,
+# once the canary's agent holds a token from it. Until then it keeps the tokens it holds.
+- name: Inspect the Wyrwood controller
+  community.docker.docker_container_info:
+    name: wyrwood
+  delegate_to: "{{ groups['wyrd'] | first }}"
+  register: wyrwood_controller_container
+
+- name: Require the controller to run the new version
+  ansible.builtin.assert:
+    that:
+      - wyrwood_controller_container.exists
+      - wyrwood_controller_container.container.Config.Image == wyrwood_controller_image
+    fail_msg: >-
+      The Wyrwood controller does not run {{ wyrwood_version }}, so this agent stays as it is. Upgrade the controller
+      first (docs/wyrwood-upgrade.md).
+    quiet: true
+
+# A controller that fails at start accepts no SSH login.
+- name: Require the controller to answer agents
+  ansible.builtin.wait_for:
+    host: "{{ wyrwood_controller | urlsplit('hostname') }}"
+    port: "{{ wyrwood_controller | urlsplit('port') }}"
+    search_regex: SSH-2.0
+    timeout: 120
+
+# A controller that answers may still be unable to issue tokens. The canary's agent restarted against it, so a token
+# there shows that it can.
+- name: Require the canary's agent to run the new version and hold a token
+  ansible.builtin.shell: >-
+    dpkg-query --show --showformat='${Version}\n' wyrwood && wyrwood agent status --output json
+  delegate_to: "{{ groups['wyrwood_canary'] | first }}"
+  register: wyrwood_canary_status
+  until:
+    - wyrwood_canary_status is succeeded
+    - wyrwood_canary_status.stdout_lines[0] == wyrwood_version
+    - (wyrwood_canary_status.stdout_lines[1] | from_json).session == 'connected'
+    - (wyrwood_canary_status.stdout_lines[1] | from_json).tokens > 0
+  retries: 24
+  delay: 5
+  changed_when: false
+  when: inventory_hostname not in groups['wyrwood_canary']

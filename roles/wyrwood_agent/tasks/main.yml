@@ -5,6 +5,17 @@
     path: /etc/apt/sources.list.d/wyrd-company.sources
   register: wyrwood_repo
 
+- name: Read the installed packages
+  ansible.builtin.package_facts:
+    manager: apt
+
+- name: Require the controller to be ready for the new version
+  ansible.builtin.include_tasks: require_controller.yml
+  when:
+    - not ansible_check_mode
+    - ansible_facts.packages.wyrwood is defined
+    - ansible_facts.packages.wyrwood[0].version != wyrwood_version
+
 # A preview can't install from a repository the base role has only pretended to add.
 - name: Install the Wyrwood agent
   ansible.builtin.apt:

@@ -1,0 +1,23 @@
+---
+- name: Create the backup directory
+  ansible.builtin.file:
+    path: "{{ wyrd_backup_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+
+- name: Stop the controller, back up its state and start it again
+  ansible.builtin.script:
+    cmd: >-
+      backup-state.sh
+      {{ (wyrd_data ~ '/wyrwood/state') | quote }}
+      {{ wyrd_backup_dir | quote }}
+      {{ wyrwood_version | quote }}
+      {{ wyrd_backup_keep }}
+      {{ ('wyrwood' if wyrd_controller.exists and wyrd_controller.container.State.Running else '') | quote }}
+  register: wyrd_backup
+
+- name: Report the controller backup
+  ansible.builtin.debug:
+    msg: "Controller state backed up to {{ wyrd_backup.stdout | trim }}"
