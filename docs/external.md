@@ -90,7 +90,7 @@ The HTTPS listener is available to containers on the `homelab` overlay at `https
 
 ## Wyrwood
 
-Controller `wyrwood.internal` (docker-infra); an agent on every Docker host. Bindings, as the agents report them:
+Controller `wyrwood.internal` (docker-infra); an agent on every Docker host. [Upgrade Wyrwood](wyrwood-upgrade.md) covers moving them to a new version. Bindings, as the agents report them:
 
 | Host | Key | Policies | Access group |
 | --- | --- | --- | --- |

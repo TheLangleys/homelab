@@ -19,7 +19,7 @@ The initial inventory comes from the Ansible configuration and read-only checks 
 
 | Where | What to keep current |
 | --- | --- |
-| Docker fleet | Wyrwood controller and host agents, Arcane manager and worker agents, OpenTelemetry gateway and host collectors, and the workers' Docker socket proxies. Each of the three controller or gateway stacks shares [a version pin](../group_vars/all.yml) with its agents. |
+| Docker fleet | Wyrwood controller and host agents, Arcane manager and worker agents, OpenTelemetry gateway and host collectors, and the workers' Docker socket proxies. Each of the three controller or gateway stacks shares [a version pin](../group_vars/all.yml) with its agents. See [Upgrade Wyrwood](wyrwood-upgrade.md). |
 | `docker-infra` | Homelab Ingress Manager and its bundled Caddy and plugins, Go dependencies and base images, CoreDNS, Pi-hole and its blocklists, the Tailscale subnet router, Cloudflare Tunnel (`cloudflared`), Pocket ID, Xolotl, and the self-hosted GitHub Actions runner. Xolotl's [Codex client version for model discovery](../roles/wyrd/templates/config.toml.j2) is a separate pin. |
 | `wtr-pro` | NATS and JetStream, `nats-box` and `nsc` for stream management and credential provisioning, ClickHouse and its schemas and backup tooling, Grafana and the ClickHouse datasource plugin, ntfy and its curl sidecar, Trowel, Deck, [Kynes](external.md#kynes), [Kiroshi](external.md#kiroshi), and [Gelato](external.md#gelato). The [ntfy provisioning script](../scripts/openbao/ntfy-users.fish) also pins the ntfy image. |
 | `ser6-max` | PostgreSQL 18 and pgvector. Arcane runs Hermes with the `latest` tag. An OtterWiki project definition uses tag `2` and had no container at inventory time. |

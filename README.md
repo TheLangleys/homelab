@@ -27,6 +27,7 @@ client IDs. Those live in OpenBao, and roles read them at run time.
 - `docs/external.md`: what the roles depend on that is configured by hand outside Ansible (OpenBao, Wyrwood, NATS
   users, Deck, Cloudflare, B2, GitHub, Pocket ID).
 - [Homelab update inventory](docs/update-inventory.md) lists what needs upkeep and links to its maintenance routines.
+- [Upgrade Wyrwood](docs/wyrwood-upgrade.md): what to change, what Apply does, and how to go back.
 - `scripts/openbao/`: scripts that put secrets into OpenBao. Each asks for the token and prints only lengths and
   results.
 
