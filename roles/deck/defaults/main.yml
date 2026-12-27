@@ -10,7 +10,7 @@
 # Deck keeps its state in NATS: stream DECK (subjects deck.>) and KV bucket deck-threads, which it creates and corrects
 # itself at start (so they are not role nats's). It reads its config only at start: a change restarts it.
 deck_dir: /opt/docker/deck
-deck_version: 0.1.3
+deck_version: 0.1.4
 deck_name: deck.internal
 deck_container: deck
 deck_wyrwood_dir: "/run/wyrwood/containers/{{ deck_container }}"
