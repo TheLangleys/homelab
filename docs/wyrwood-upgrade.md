@@ -72,7 +72,7 @@ An earlier controller refuses a database a newer one has moved, so going back re
    ```
 
 3. Merge a pull request that reverts the upgrade, the version pins and any configuration changed with them, and check out that `main`.
-4. On docker-infra (`ssh agent@docker-infra.internal`), stop the controller and restore the newest archive named `before-<the version you are leaving>`:
+4. On docker-infra (`ssh agent@docker-infra.internal`), stop the controller and restore the archive that the upgrade's first Apply log names (`Controller state backed up to ...`). Without the log, take the oldest archive named `before-<the version you are leaving>`:
 
    ```sh
    sudo docker stop wyrwood

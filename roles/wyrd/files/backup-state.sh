@@ -16,10 +16,11 @@ archive=$(mktemp "$backup_dir/state-$(date -u +%Y%m%dT%H%M%SZ)-before-$version-X
 finish() {
     status=$?
     trap - EXIT
+    # A partial archive first: it may be what filled the disk the controller needs to start.
+    rm -f -- "$archive" || status=1
     if [ -n "$running_container" ]; then
         docker start "$running_container" >/dev/null || status=1
     fi
-    rm -f -- "$archive" || status=1
     exit "$status"
 }
 trap finish EXIT
