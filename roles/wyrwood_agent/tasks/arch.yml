@@ -11,6 +11,9 @@
     - not ansible_check_mode
     - wyrwood_arch_installed.stdout != 'wyrwood-bin ' ~ wyrwood_version ~ '-' ~ wyrwood_arch_pkgrel
   block:
+    - name: Require the controller to be ready for the new version
+      ansible.builtin.include_tasks: require_controller.yml
+
     - name: Check that the package transaction will stop the old agent
       ansible.builtin.stat:
         path: /usr/share/libalpm/hooks/wyrwood-engine-upgrade.hook

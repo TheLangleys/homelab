@@ -1,0 +1,26 @@
+---
+# An upgraded agent restarts without tokens, and only a controller that talks to its version gives it new ones. So an
+# agent is upgraded once the controller runs that version and answers. Until then it keeps the tokens it holds.
+- name: Inspect the Wyrwood controller
+  community.docker.docker_container_info:
+    name: wyrwood
+  delegate_to: "{{ groups['wyrd'] | first }}"
+  register: wyrwood_controller_container
+
+- name: Require the controller to run the new version
+  ansible.builtin.assert:
+    that:
+      - wyrwood_controller_container.exists
+      - wyrwood_controller_container.container.Config.Image == wyrwood_controller_image
+    fail_msg: >-
+      The Wyrwood controller does not run {{ wyrwood_version }}, so this agent stays as it is. Upgrade the controller
+      first (docs/wyrwood-upgrade.md).
+    quiet: true
+
+# A controller that fails at start accepts no SSH login.
+- name: Require the controller to answer agents
+  ansible.builtin.wait_for:
+    host: "{{ wyrwood_controller | urlsplit('hostname') }}"
+    port: "{{ wyrwood_controller | urlsplit('port') }}"
+    search_regex: SSH-2.0
+    timeout: 120
