@@ -400,13 +400,13 @@ Clients upgraded to 0.4.0 no longer read 0.3's `config.json` or variable names. 
 
 ## Cloudflare
 
-Tunnels are remotely managed: role `edge` runs `cloudflared-<tunnel>` with its token, and the public hostnames are set
-in the Cloudflare dashboard. The routes the roles here depend on, on tunnel `wyrd`:
+Tunnels are remotely managed: role `edge` runs `cloudflared-<tunnel>` with its token, and the public hostnames are set in the Cloudflare dashboard. The routes the roles here depend on:
 
-| Hostname | Service |
-| --- | --- |
-| `ntfy.wyrd.team` | `HTTP` `ntfy.internal:8080` |
-| `hooks.wyrd.team` | `HTTP` `trowel.internal:8080` |
+| Tunnel | Hostname | Service |
+| --- | --- | --- |
+| `wyrd` | `ntfy.wyrd.team` | `HTTP` `ntfy.internal:8080` |
+| `wyrd` | `hooks.wyrd.team` | `HTTP` `trowel.internal:8080` |
+| `iradesa` | `hooks.katelynlangley.dev` | `HTTP` `trowel.internal:8080` |
 
 ## Backblaze B2
 
