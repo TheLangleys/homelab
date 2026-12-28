@@ -1,6 +1,9 @@
 ---
 kiroshi_dir: /opt/docker/kiroshi
 kiroshi_data: /srv/kiroshi
+# Copies of the Controller's state, made before its image changes (tasks/backup.yml). The newest are kept.
+kiroshi_backup_dir: /srv/kiroshi-backups
+kiroshi_backup_keep: 3
 kiroshi_image: ghcr.io/wyrd-company/kiroshi:0.4.0@sha256:db85c8634386791b1aeaf82d955ac2fd1bd267e952ec4402f6fddd33e39a1135
 kiroshi_name: kiroshi.lan
 kiroshi_origin: "https://{{ kiroshi_name }}"

@@ -322,6 +322,15 @@ Caddy probes `/healthz` on the upstream, and Ansible checks `https://kiroshi.lan
 
 Starting with Controller 0.3.0, new Agents request enrollment and an owner approves them after comparing fingerprints in **Agents & Tags**. Agents already enrolled keep their approval. Before enrolling an Agent older than 0.2.1, upgrade it. Before upgrading a separately managed Kiroshi installation to 0.3.0, remove any `agent.enroll-code` YAML settings, `--agent-enroll-code-*` CLI flags, `KIROSHI_AGENT_ENROLL_CODE_*` environment variables, or `enrollCodeFile` Dev Container Feature option.
 
+Before Apply changes the image, it stops the container, archives `/srv/kiroshi` into `/srv/kiroshi-backups` (root only, the three newest kept) and starts the old container again. The archives hold the signing keys. They are on the same disk as the state, so they cover a bad upgrade and not a lost disk. To go back to the earlier version, on `wtr-pro` stop the container and restore the archive the Apply log names (`Controller state backed up to ...`), then merge a revert of the upgrade. Whatever was saved in Kiroshi since the upgrade is lost.
+
+```sh
+sudo docker stop kiroshi
+sudo mv /srv/kiroshi /srv/kiroshi.failed
+sudo mkdir /srv/kiroshi
+sudo tar --extract --gzip --acls --xattrs --numeric-owner --file /srv/kiroshi-backups/<archive> --directory /srv/kiroshi
+```
+
 ## Gelato
 
 Gelato runs on `wtr-pro.internal` as an SSH-only Git server on the `homelab` overlay at `ssh://gelato.internal:23231` (HTTP and the Git daemon are disabled; Prometheus metrics stay loopback-only at `127.0.0.1:23233/metrics` for the container health check). Role `gelato` manages its Compose project under `/opt/docker/gelato` and mounts `/srv/gelato` as `/gelato` (owned `65534:65534`, mode `0700`) for SQLite, repositories, and Gelato's SSH host and client keys. Gelato verifies user SSH certificates against the `wyrwood` namespace SSH CA at `https://openbao.internal:8200/v1/wyrwood/ssh/public_key` (pinned to `/usr/local/share/ca-certificates/homelab-root.crt`) and reads its NATS `.creds` from OpenBao KV v2 at `homelab/nats/gelato` (field `creds`) through its Wyrwood `vault.sock`.
