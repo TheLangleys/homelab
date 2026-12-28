@@ -4,7 +4,7 @@ kiroshi_data: /srv/kiroshi
 # Copies of the Controller's state, made before its image changes (tasks/backup.yml). The newest are kept.
 kiroshi_backup_dir: /srv/kiroshi-backups
 kiroshi_backup_keep: 3
-kiroshi_image: ghcr.io/wyrd-company/kiroshi:0.5.0@sha256:9fb41347ac103201027aac951ca36fa275c0e33808a554fa0a48e6ed7e8c9e95
+kiroshi_image: ghcr.io/wyrd-company/kiroshi:0.6.0@sha256:d5e8b7ed08f3b591f438a34e5d9d8543da4b44b09cbed92948146f568c5aca76
 kiroshi_name: kiroshi.lan
 kiroshi_origin: "https://{{ kiroshi_name }}"
 kiroshi_listen: 0.0.0.0:3780
