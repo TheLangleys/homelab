@@ -32,6 +32,7 @@ edge_workspace_client_role: edge-workspace-client
 edge_tunnels:
   - wyrd
   - langley
+  - iradesa
 
 # Hosts whose Docker engine Caddy reads labels from, through each host's read-only socket proxy (role docker_agent).
 edge_socket_proxies: []
