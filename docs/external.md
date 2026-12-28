@@ -52,6 +52,7 @@ Policies in `wyrwood` that Wyrwood bindings use are edited in Wyrwood's interfac
 | `homelab/hosts/<host>/arcane` | `agent_token` | `docker_agent` |
 | `homelab/identity` | `encryption_key` | `identity` |
 | `homelab/kiroshi/service` | `oidc_client_id`, `oidc_client_secret`, `owners` | Ansible reads `oidc_client_id` and `owners`; Kiroshi reads `oidc_client_secret` through Wyrwood |
+| `kiroshi/connections/<connection>`, `kiroshi/github/<organization>` | `credential` or `token`, and `kiroshi-write` | Kiroshi writes and reads them through Wyrwood, when a service owner enters one on the Controller's page |
 | `homelab/kynes/service` | `oidc_client_id`, `oidc_client_secret`, `cookie_key` | Ansible reads the client ID and Kynes reads the two secrets through Wyrwood |
 | `homelab/kynes/operators/<handle>` | `private-key` | Kynes creates and reads the operator signing key through Wyrwood |
 | `homelab/menagerie` | `oidc_client_id`, and `<app>_app_id` for each GitHub App in `menagerie_github_apps`, such as `wyrd_automation_app_id` | `menagerie` |
@@ -104,7 +105,7 @@ Controller `wyrwood.internal` (docker-infra); an agent on every Docker host. [Up
 | wtr-pro | compose `deck/deck`, directory `deck` | `deck`: read `kv/data/homelab/deck/host`, `kv/data/homelab/nats/deck` and `kv/data/deck/bots/*` | 1504 `deck` |
 | wtr-pro | compose `seek/seek`, directory `seek` | `seek`: read `kv/data/homelab/seek` | 1505 `seek` |
 | wtr-pro | compose `kynes/kynes`, directory `kynes` | `kynes`: read its service secret and create and read operator keys | 1506 `kynes` |
-| wtr-pro | compose `kiroshi/kiroshi`, directory `kiroshi` | `kiroshi`: read `kv/data/homelab/kiroshi/service` | 1507 `kiroshi` |
+| wtr-pro | compose `kiroshi/kiroshi`, directory `kiroshi` | `kiroshi`: read its service secret; create, update, read and delete the credentials under `kiroshi/` | 1507 `kiroshi` |
 | wtr-pro | compose `gelato/gelato`, directory `gelato` | `gelato`: read `kv/data/homelab/nats/gelato` | 1508 `gelato` |
 
 Access groups 1502 through 1508 are created by role `wyrwood_agent` (`wyrwood_access_groups`); on gtr6 the agent was
@@ -316,11 +317,19 @@ Kiroshi runs on `wtr-pro.internal` behind Caddy at `https://kiroshi.lan`. Kirosh
 path "kv/data/homelab/kiroshi/service" {
   capabilities = ["read"]
 }
+path "kv/data/kiroshi/*" {
+  capabilities = ["create", "update", "read"]
+}
+path "kv/delete/kiroshi/*" {
+  capabilities = ["update"]
+}
 ```
 
-Caddy probes `/healthz` on the upstream, and Ansible checks `https://kiroshi.lan/healthz` after starting Compose. From a client that trusts the homelab CA, check `curl -fsS https://kiroshi.lan/healthz` for `{"status":"ok",...}` and inspect the Controller signing fingerprint on `wtr-pro` with `docker exec kiroshi kiroshi fingerprint --state /var/lib/kiroshi` before approving it in T3 Code Desktop. Because Kiroshi discovers Pocket ID on the first sign-in, `/healthz` alone does not verify CA trust for `https://pocketid.internal`, the OpenBao client secret, or owner access: connect T3 Code Desktop to `https://kiroshi.lan`, complete a Pocket ID sign-in, and confirm that a configured owner can open `/controller` (the Controller management page). Direct server pairing is disabled by default (`pairing-origins: []`); enroll remote T3 Code servers through Kiroshi Agents ([Enroll and manage Kiroshi Agents](https://github.com/wyrd-company/kiroshi/blob/0.4.0/docs/user/manage-agents.md)).
+Caddy probes `/healthz` on the upstream, and Ansible checks `https://kiroshi.lan/healthz` after starting Compose. From a client that trusts the homelab CA, check `curl -fsS https://kiroshi.lan/healthz` for `{"status":"ok",...}` and inspect the Controller signing fingerprint on `wtr-pro` with `docker exec kiroshi kiroshi fingerprint --state /var/lib/kiroshi` before approving it in T3 Code Desktop. Because Kiroshi discovers Pocket ID on the first sign-in, `/healthz` alone does not verify CA trust for `https://pocketid.internal`, the OpenBao client secret, or owner access: connect T3 Code Desktop to `https://kiroshi.lan`, complete a Pocket ID sign-in, and confirm that a configured owner can open `/controller` (the Controller management page). Direct server pairing is disabled by default (`pairing-origins: []`); enroll remote T3 Code servers through Kiroshi Agents ([Enroll and manage Kiroshi Agents](https://github.com/wyrd-company/kiroshi/blob/0.5.0/docs/user/manage-agents.md)).
 
 Starting with Controller 0.3.0, new Agents request enrollment and an owner approves them after comparing fingerprints in **Agents & Tags**. Agents already enrolled keep their approval. Before enrolling an Agent older than 0.2.1, upgrade it. Before upgrading a separately managed Kiroshi installation to 0.3.0, remove any `agent.enroll-code` YAML settings, `--agent-enroll-code-*` CLI flags, `KIROSHI_AGENT_ENROLL_CODE_*` environment variables, or `enrollCodeFile` Dev Container Feature option.
+
+A credential or GitHub organization token that a service owner enters on the Controller's page goes to OpenBao, under Kiroshi's default write path `kiroshi/` in mount `kv` ([Keep credentials in OpenBao](https://github.com/wyrd-company/kiroshi/blob/0.5.0/docs/user/keep-secrets-in-openbao.md)). Everything else stays in `/srv/kiroshi`. Without the two `kiroshi/*` rules above, saving a new one is refused.
 
 Before Apply changes the image, it stops the container, archives `/srv/kiroshi` into `/srv/kiroshi-backups` (root only, the three newest kept) and starts the old container again. The archives hold the signing keys. They are on the same disk as the state, so they cover a bad upgrade and not a lost disk. To go back to the earlier version, on `wtr-pro` stop the container and restore the archive the Apply log names (`Controller state backed up to ...`), then merge a revert of the upgrade. Whatever was saved in Kiroshi since the upgrade is lost.
 
