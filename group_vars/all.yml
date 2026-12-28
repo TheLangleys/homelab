@@ -10,7 +10,7 @@ ansible_hashi_vault_ca_cert: /etc/ssl/certs/ca-certificates.crt
 
 # Wyrwood: the controller (role wyrd) and every agent (role wyrwood_agent) run the same version. Read
 # docs/wyrwood-upgrade.md before changing it.
-wyrwood_version: 0.7.3
+wyrwood_version: 0.7.4
 wyrwood_controller_image: ghcr.io/wyrd-company/wyrwood:{{ wyrwood_version }}
 
 # Arcane: the manager (role arcane) and every agent (role docker_agent) run the same version. Upgrade them together.
