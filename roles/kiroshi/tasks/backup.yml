@@ -1,0 +1,24 @@
+---
+- name: Create the backup directory
+  ansible.builtin.file:
+    path: "{{ kiroshi_backup_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+
+# The script is role wyrd's. It stops the container, so the state is consistent, and starts it again.
+- name: Stop the Controller, back up its state and start it again
+  ansible.builtin.script:
+    cmd: >-
+      {{ (role_path ~ '/../wyrd/files/backup-state.sh') | quote }}
+      {{ kiroshi_data | quote }}
+      {{ kiroshi_backup_dir | quote }}
+      {{ kiroshi_image | regex_search('(?<=:)[^:@/]+(?=@)') | quote }}
+      {{ kiroshi_backup_keep }}
+      {{ ('kiroshi' if kiroshi_container.exists and kiroshi_container.container.State.Running else '') | quote }}
+  register: kiroshi_backup
+
+- name: Report the Controller backup
+  ansible.builtin.debug:
+    msg: "Controller state backed up to {{ kiroshi_backup.stdout | trim }}"

@@ -55,6 +55,25 @@
         - { path: "{{ kiroshi_data }}", owner: "{{ kiroshi_uid }}", mode: "0700" }
       register: kiroshi_dirs
 
+    - name: Check for the Kiroshi container
+      community.docker.docker_container_info:
+        name: kiroshi
+      register: kiroshi_container
+
+    - name: Check for the Controller's state
+      ansible.builtin.stat:
+        path: "{{ kiroshi_data }}/identity"
+      register: kiroshi_state
+
+    # A newer Controller can change its stored state, and only a copy made before it starts goes back. Before the
+    # configuration and compose file are written, so a failed backup leaves the old version on disk too.
+    - name: Back up the Controller's state before its image changes
+      ansible.builtin.include_tasks: backup.yml
+      when:
+        - not ansible_check_mode
+        - kiroshi_state.stat.exists
+        - not kiroshi_container.exists or kiroshi_container.container.Config.Image != kiroshi_image
+
     - name: Write and validate the Kiroshi controller configuration
       ansible.builtin.template:
         src: config.yml.j2

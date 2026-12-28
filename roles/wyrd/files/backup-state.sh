@@ -1,6 +1,7 @@
 #!/bin/sh
-# Stops the Wyrwood controller, archives its state directory and starts it again. The controller is started again
-# whether or not the archive was made. Prints the archive's path.
+# Stops a service's container, archives its state directory and starts it again. The container is started again
+# whether or not the archive was made. Prints the archive's path. Used by roles wyrd (the Wyrwood controller) and
+# kiroshi.
 #   backup-state.sh <state dir> <backup dir> <version about to start> <archives to keep> <running container, or ''>
 set -eu
 
@@ -16,7 +17,7 @@ archive=$(mktemp "$backup_dir/state-$(date -u +%Y%m%dT%H%M%SZ)-before-$version-X
 finish() {
     status=$?
     trap - EXIT
-    # A partial archive first: it may be what filled the disk the controller needs to start.
+    # A partial archive first: it may be what filled the disk the service needs to start.
     rm -f -- "$archive" || status=1
     if [ -n "$running_container" ]; then
         docker start "$running_container" >/dev/null || status=1
@@ -26,7 +27,7 @@ finish() {
 trap finish EXIT
 trap 'exit 1' HUP INT TERM
 
-# Stopped, so the database and the event log are consistent.
+# Stopped, so the state is consistent.
 if [ -n "$running_container" ]; then
     docker stop --time 30 "$running_container" >/dev/null
 fi
