@@ -100,10 +100,12 @@ trowel_github_orgs:
 
 # Deck's Discord bot tokens are in mount kv, namespace wyrwood.
 deck_bots:
-  - name: wyrdbot
-    token: {path: deck/bots/WyrdBot, field: token}
   - name: dev-notif
     token: {path: deck/bots/dev-notif, field: token}
+  - name: mmenm
+    token: {path: deck/bots/mmenM, field: token}
+  - name: wyrdbot
+    token: {path: deck/bots/WyrdBot, field: token}
 
 # Deck's clients: one entry per workspace, from scripts/openbao/deck-client.fish, with its grants.
 deck_keys:
@@ -123,6 +125,14 @@ deck_keys:
         channels:
           - "1572630018822115539" # text
           - "1569972914604740680" # forum
+  - name: boblangley
+    public_key: ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIMTUhK+pEnIr1hZ+qDiemkfbaK9gVSof0LbowYgtGTwh deck:deck-boblangley
+    grants:
+      - bot: mmenm
+        server: "1457850661248045067"
+        channels:
+          - "1574078950936944660"
+          - "1574078925137772647"
   - name: intentional
     public_key: ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIE9zWi/2ABKMekxm/meRpUU8YyVwV+j7HiWkxpB8f6aC deck:deck-intentional
     grants:
