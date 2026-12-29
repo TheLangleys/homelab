@@ -56,6 +56,7 @@ Policies in `wyrwood` that Wyrwood bindings use are edited in Wyrwood's interfac
 | `kiroshi/connections/<connection>`, `kiroshi/github/<organization>` | `credential` or `token`, and `kiroshi-write` | Kiroshi writes and reads them through Wyrwood, when a service owner enters one on the Controller's page |
 | `homelab/kynes/service` | `oidc_client_id`, `oidc_client_secret`, `cookie_key` | Ansible reads the client ID and Kynes reads the two secrets through Wyrwood |
 | `homelab/kynes/operators/<handle>` | `private-key` | Kynes creates and reads the operator signing key through Wyrwood |
+| `homelab/kynes/clients/<name>` | `secret` | Kynes and the named client workspace read the shared client secret through Wyrwood when `kynes_clients` lists `<name>` |
 | `homelab/menagerie` | `oidc_client_id`, and `<app>_app_id` for each GitHub App in `menagerie_github_apps`, such as `wyrd_automation_app_id` | `menagerie` |
 | `homelab/menagerie/controller` | `oidc_client_id` | [Standalone Menagerie controller](menagerie-controller.md) |
 | `homelab/nats/nsc` | `tgz`: the nsc stores and keys (operator, accounts, users) | `nats-user.fish` |
@@ -107,7 +108,7 @@ Controller `wyrwood.internal` (docker-infra); an agent on every Docker host. [Up
 | wtr-pro | compose `trowel/trowel`, directory `trowel` | `trowel`: read `kv/data/homelab/nats/trowel` and `kv/data/homelab/trowel/github/*` | 1503 `trowel` |
 | wtr-pro | compose `deck/deck`, directory `deck` | `deck`: read `kv/data/homelab/deck/host`, `kv/data/homelab/nats/deck` and `kv/data/deck/bots/*` | 1504 `deck` |
 | wtr-pro | compose `seek/seek`, directory `seek` | `seek`: read `kv/data/homelab/seek` | 1505 `seek` |
-| wtr-pro | compose `kynes/kynes`, directory `kynes` | `kynes`: read its service secret and create and read operator keys | 1506 `kynes` |
+| wtr-pro | compose `kynes/kynes`, directory `kynes` | `kynes`: read its service secret, create and read operator keys, and read client secrets under `homelab/kynes/clients/*` when agent clients are configured | 1506 `kynes` |
 | wtr-pro | compose `kiroshi/kiroshi`, directory `kiroshi` | `kiroshi`: read its service secret; create, update, read and delete the credentials under `kiroshi/` | 1507 `kiroshi` |
 | wtr-pro | compose `gelato/gelato`, directory `gelato` | `gelato`: read `kv/data/homelab/nats/gelato` | 1508 `gelato` |
 
@@ -311,7 +312,15 @@ path "kv/data/homelab/kynes/service" {
 path "kv/data/homelab/kynes/operators/*" {
   capabilities = ["create", "read"]
 }
+
+path "kv/data/homelab/kynes/clients/*" {
+  capabilities = ["read"]
+}
 ```
+
+Starting with Kynes 0.2.0, agent requests (`kynes request`, `kynes collect`, and team templates) require a configured client name and secret; `kynes verify` and `kynes attenuate` still work without one. To enable a workspace client, extend the `kynes` Wyrwood policy with the `homelab/kynes/clients/*` rule above, store a random secret of at least 32 characters at `kv/homelab/kynes/clients/<name>` (field `secret`, namespace `wyrwood`), grant that workspace's Wyrwood policy read access to its own path, and add `<name>` to `kynes_clients` in `host_vars/wtr-pro.internal.yml`.
+
+Before Apply changes the image, it stops the container, archives `/srv/kynes` into `/srv/kynes-backups` (root only, the three newest kept), and starts the old container again. To roll back, follow the [Kynes rollback guide](https://github.com/wyrd-company/kynes/blob/0.2.0/docs/user/run-the-service.md#decide-when-to-roll-back) first (tokens signed after the backup remain valid until expiry and cannot be revoked on the restored service), stop `kynes` on `wtr-pro`, restore the archive named by Apply (`Kynes state backed up to ...`) into `/srv/kynes`, and merge a revert of the upgrade before any other Apply runs.
 
 The `/healthz` endpoint checks SQLite and OpenBao. Docker probes it inside the container, and Ansible checks it through Caddy after starting Compose. Caddy continues to route public token verification requests if the OpenBao check fails. From a workspace, check `curl -fsS https://kynes.internal/healthz` for `{"status":"ok"}`. Sign in, confirm the operator handle, and issue a token. Set `KYNES_SERVICE_URL=https://kynes.internal` for the workspace CLI and verify the token. After restarting the container, confirm that the token remains in the live list and that Kynes can still sign as the same operator.
 

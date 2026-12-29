@@ -1,7 +1,7 @@
 #!/bin/sh
 # Stops a service's container, archives its state directory and starts it again. The container is started again
-# whether or not the archive was made. Prints the archive's path. Used by roles wyrd (the Wyrwood controller) and
-# kiroshi.
+# whether or not the archive was made. Prints the archive's path. Used by roles wyrd (the Wyrwood controller),
+# kynes and kiroshi.
 #   backup-state.sh <state dir> <backup dir> <version about to start> <archives to keep> <running container, or ''>
 set -eu
 
