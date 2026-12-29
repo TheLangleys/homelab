@@ -8,7 +8,7 @@ wyrwood_access_groups:
     gid: 1000
 
 menagerie_workspace_owner: "1000"
-menagerie_operator_key: menagerie-rk1
+menagerie_operator_key: menagerie-rk4
 menagerie_agent_controller:
   name: 4-rk1
   address: ssh://192.168.0.45:8022
