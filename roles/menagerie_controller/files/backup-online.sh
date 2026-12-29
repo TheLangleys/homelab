@@ -44,14 +44,19 @@ archive="$staging/menagerie.tar.gz.age"
 tar -C "$staging/snapshot" -czf - state config compose.yml |
     "$age_binary" --recipient "$recipient" --output "$archive"
 
-object="b2:$bucket/controller/$(date -u +%Y-%m-%dT%H%M%SZ).tar.gz.age"
+name="controller/$(date -u +%Y-%m-%dT%H%M%SZ).tar.gz.age"
+remote="b2:$bucket"
 config="${CREDENTIALS_DIRECTORY:?}/b2.conf"
-rclone --config "$config" copyto --immutable "$archive" "$object"
-rclone --config "$config" copyto "$object" "$staging/download.age"
+# Pass the bucket and object separately to avoid looking up the prefix as a file.
+# If the name already exists, leave it intact and verify the downloaded bytes below.
+rclone --config "$config" --ignore-existing rc --loopback operations/copyfile \
+    "srcFs=$staging" "srcRemote=${archive##*/}" "dstFs=$remote" "dstRemote=$name" >/dev/null
+rclone --config "$config" rc --loopback operations/copyfile \
+    "srcFs=$remote" "srcRemote=$name" "dstFs=$staging" dstRemote=download.age >/dev/null
 if ! cmp -s -- "$archive" "$staging/download.age"; then
     echo "The encrypted Menagerie backup downloaded from B2 differs from the upload" >&2
     exit 1
 fi
 checksum=$(sha256sum < "$archive")
 size=$(stat -c %s -- "$archive")
-printf 'Verified encrypted Menagerie backup %s sha256=%s bytes=%s\n' "$object" "${checksum%% *}" "$size"
+printf 'Verified encrypted Menagerie backup %s/%s sha256=%s bytes=%s\n' "$remote" "$name" "${checksum%% *}" "$size"

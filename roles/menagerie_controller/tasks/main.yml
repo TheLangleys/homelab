@@ -43,21 +43,26 @@
       failed_when: false
       no_log: true
 
-    - name: Require access to the configured bucket and prefix
+    - name: Require bucket-scoped access to the controller backup objects
       ansible.builtin.assert:
         that:
           - menagerie_controller_b2_account.status == 200
           - menagerie_controller_b2_allowed.buckets | default([], true) | map(attribute='name') | list == [menagerie_controller_backup.bucket]
-          - menagerie_controller_b2_allowed.namePrefix == 'controller/'
+          - >-
+            menagerie_controller_b2_prefix is none or
+            (menagerie_controller_b2_prefix is string and 'controller/'.startswith(menagerie_controller_b2_prefix))
+          - "'listFiles' in menagerie_controller_b2_allowed.capabilities"
           - "'readFiles' in menagerie_controller_b2_allowed.capabilities"
           - "'writeFiles' in menagerie_controller_b2_allowed.capabilities"
         fail_msg: >-
           Check key_id and application_key in {{ menagerie_controller_backup_secret_path }}.
-          The key must allow reads and writes in the named B2 bucket under controller/.
-          Set bucket to the bucket name.
+          Set bucket to the bucket name. The key must be scoped to that bucket alone,
+          have listFiles, readFiles, and writeFiles, and cover objects under controller/.
+          Backblaze reported filename prefix {{ menagerie_controller_b2_prefix | to_json }}.
         quiet: true
       vars:
         menagerie_controller_b2_allowed: "{{ menagerie_controller_b2_account.json.apiInfo.storageApi.allowed }}"
+        menagerie_controller_b2_prefix: "{{ (menagerie_controller_b2_allowed | default({})).namePrefix | default(none) }}"
 
 - name: Deploy and verify the controller
   ansible.builtin.import_tasks: deploy.yml

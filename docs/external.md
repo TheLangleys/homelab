@@ -432,7 +432,7 @@ rules:
 
 The private Menagerie bucket uses **Keep only the last version**. Each host writes its data volume to `<inventory-hostname>/latest.tar.gz` and its configuration to `<inventory-hostname>/latest-config.tar.gz`. Set the lifecycle when creating the bucket. Use a key scoped to that bucket with `readFiles` and `writeFiles`, and store it in `homelab/b2/menagerie`. Apply discovers the bucket from the key and leaves pruning to B2.
 
-The standalone Menagerie controller uses a dedicated private bucket for encrypted daily archives under `controller/`. Hide objects after 30 days and delete hidden versions after one day. Keep the recovery identity off the controller. [Controller backup prerequisites](menagerie-controller.md#back-up-the-controller)
+The standalone Menagerie controller writes encrypted daily archives to `controller/` in the same private bucket. Keep the existing bucket-wide rule for hidden versions. Apply the 30-day hiding and one-day deletion schedule to `controller/` alone. The controller currently uses the cold-backup key. Keep the recovery identity off the controller. [Controller backup prerequisites and key rotation](menagerie-controller.md#back-up-the-controller)
 
 ## Menagerie controller LAN addresses
 
