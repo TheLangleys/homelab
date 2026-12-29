@@ -113,11 +113,7 @@ Controller `wyrwood.internal` (docker-infra); an agent on every Docker host. [Up
 Access groups 1502 through 1508 are created by role `wyrwood_agent` (`wyrwood_access_groups`); on gtr6 the agent was
 added to `workspaces` by hand.
 
-Menagerie chooses each gtr6 workspace's policies, on its Policies screen and each workspace's **Policies**; templates
-no longer declare them, and an edit made directly in Wyrwood is replaced at the workspace's next apply, start or
-rebuild. Its operator key, `menagerie-gtr6-3` (offered as `menagerie-operator-3`), may read and bind `workspace`,
-`xolotl-client-key`, `deck-client`, `operator-boblangley`, `operator-iradesa` and `homelab-agent` on gtr6; a binding
-holding any other policy is hidden from it.
+Menagerie manages the GTR6 workspace policies through its **Policies** screen. The next workspace apply, start, or rebuild replaces edits made directly in Wyrwood. The operator key is `menagerie-gtr6-3`, offered as `menagerie-operator-3`. Use the live Wyrwood grant to verify which policies it can list and bind and which bindings it can see.
 
 See the [Menagerie enrollment plan](menagerie-controller.md#stage-the-joins) for the GTR6 policy baseline and the differences on tinomen-dev. Check live grants and selections before each join.
 
@@ -145,6 +141,8 @@ Before merging the Menagerie 0.6.3 upgrade, confirm that the expected workspaces
 
 On first start, 0.6.3 splits `state/menagerie.db` into controller and agent databases and saves the original as `state/menagerie.db.before-split`. Run `sudo docker logs menagerie` on each host and check the new container's startup for workspace root warnings. If the root is unrecognized, follow [Menagerie's workspace root checks](https://github.com/wyrd-company/menagerie/blob/0.6.3/docs/user/troubleshooting.md#the-workspace-root-is-not-the-one-it-was).
 
+### Return Menagerie to 0.6.2
+
 To return to 0.6.2, prepare a pull request that sets `menagerie_version: 0.6.2` in the role defaults. This also keeps `tinomen-dev.internal` on 0.6.2 if the upgrade failed on `gtr6.internal` before reaching it. If a host is already healthy on 0.6.3 and should stay there, pin `menagerie_version: 0.6.3` in that host's `host_vars`. Remove the override in the pull request that next raises the role default to 0.6.3 or later. The image tag comes from Ansible's `menagerie_version` pin, so the upstream `MENAGERIE_IMAGE` step has no effect here.
 
 Wait for any full Apply to finish and defer further full Apply runs and merges that would trigger them until the rollback pull request merges. Save copies of each rollback host's pre-upgrade B2 archives, using the objects and versions logged by the upgrade's Apply. When rollback Apply changes the image, it replaces that host's configuration and data archives in B2.
@@ -152,6 +150,8 @@ Wait for any full Apply to finish and defer further full Apply runs and merges t
 Before merging the rollback, stop Menagerie on each target host that has started 0.6.3 and back up its current state. If 0.6.3 exited before starting the database migration, leave `menagerie.db` and its companion files in place. If the attempt started the migration, restore the file named in its startup log after `the database of the earlier release is kept as`. A repeated upgrade can write a numbered copy such as `menagerie.db.before-split-2`. If the original container's log is unavailable, identify the newest pre-split copy created during that Apply run before restoring it.
 
 To restore a pre-split copy, move the existing `menagerie.db` and any `menagerie.db-wal` and `menagerie.db-shm` files out of the volume's `state` directory, then copy the selected file to `menagerie.db` with ownership and mode preserved. Merge the rollback after any required restores are complete. Apply writes the configuration and starts 0.6.2 from the rollback pin. Changes to Menagerie metadata since the restored backup are lost. [Upstream database restore steps](https://github.com/wyrd-company/menagerie/blob/0.6.3/docs/user/install.md#return-to-062)
+
+### Menagerie templates and workspace backups
 
 Menagerie 0.6.0 refuses the legacy `templates:` key. Ansible writes a configuration without it, and 0.5.4 already imported the registrations into the database. Once Toha 0.6.0 writes line 2 of a workspace's `.toha.json`, Menagerie 0.5.x can no longer read that workspace's applied template record. Workspace files live outside the Docker volume, so a rollback also needs a compatible copy of any affected record.
 
@@ -432,6 +432,8 @@ rules:
 
 The private Menagerie bucket uses **Keep only the last version**. Each host writes its data volume to `<inventory-hostname>/latest.tar.gz` and its configuration to `<inventory-hostname>/latest-config.tar.gz`. Set the lifecycle when creating the bucket. Use a key scoped to that bucket with `readFiles` and `writeFiles`, and store it in `homelab/b2/menagerie`. Apply discovers the bucket from the key and leaves pruning to B2.
 
+The standalone Menagerie controller uses a dedicated private bucket for encrypted daily archives under `controller/`. Hide objects after 30 days and delete hidden versions after one day. Keep the recovery identity off the controller. [Controller backup prerequisites](menagerie-controller.md#back-up-the-controller)
+
 ## GitHub
 
 - Organization `wyrd-company`: a webhook to `https://hooks.wyrd.team/github/wyrd-company`, JSON, signed with
@@ -450,6 +452,8 @@ The private Menagerie bucket uses **Keep only the last version**. Each host writ
 `pocketid.internal`, role `identity`. OIDC clients for OpenBao, Wyrwood, Xolotl, Menagerie, Arcane, Grafana, Kynes and Kiroshi; their
 client IDs are installation identifiers, in OpenBao. Groups the services check: `ssh_users` (SSH certificates),
 `xolotl_admins` (Xolotl's admin UI), `grafana_admins` and `grafana_editors` (Grafana's Admin and Editor roles).
+
+For the standalone Menagerie controller, configure a public PKCE client with the bootstrap callback `https://menagerie-controller.internal/auth/callback` before activation. [Controller identity setup](menagerie-controller.md#prepare-the-controller)
 
 The Grafana client: callback URL `https://grafana.internal/login/generic_oauth`, PKCE on, and its allowed groups are
 the people who may sign in (as Viewers, unless in a Grafana group). `scripts/openbao/grafana.fish` stores its ID and
