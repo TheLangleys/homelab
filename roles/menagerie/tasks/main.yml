@@ -88,5 +88,7 @@
 
 - name: Configure AppArmor for devcontainer browser sandboxes on Ubuntu
   ansible.builtin.import_tasks: apparmor.yml
-  when: ansible_facts.distribution == 'Ubuntu'
+  when:
+    - ansible_facts.distribution == 'Ubuntu'
+    - ansible_facts.distribution_version is version('24.04', '>=')
   tags: menagerie_apparmor

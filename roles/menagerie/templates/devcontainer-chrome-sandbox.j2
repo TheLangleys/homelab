@@ -1,10 +1,12 @@
 # Allow Chrome/Chromium browser sandboxes inside privileged (unconfined) devcontainers
 # under Ubuntu 24.04+ kernel.apparmor_restrict_unprivileged_userns=1.
 
-abi <abi/5.0>,
+abi <abi/{{ '5.0' if menagerie_apparmor_abi_5.stat.exists else '4.0' }}>,
 include <tunables/global>
 
 profile devcontainer-chrome-sandbox /home/*/{.t3/tools/chrome-headless-shell/*/*/chrome-headless-shell,.agent-browser/browsers/*/chrome} flags=(unconfined) {
   userns,
+{% if menagerie_apparmor_abi_5.stat.exists %}
   @{exec_path} mr,
+{% endif %}
 }
