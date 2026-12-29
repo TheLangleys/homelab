@@ -33,6 +33,34 @@
     name: menagerie
   register: menagerie_container
 
+- name: Prepare directories for a new workspace host
+  when: menagerie_workspace_owner is defined
+  block:
+    - name: Create the workspace root and socket directory
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        owner: "{{ menagerie_workspace_owner }}"
+        group: "{{ menagerie_workspace_owner }}"
+        mode: "0700"
+      loop:
+        - /workspaces
+        - /var/lib/menagerie-sockets
+
+    - name: Check whether Wyrwood already manages the consumer directory
+      ansible.builtin.stat:
+        path: /run/wyrwood/containers/menagerie
+      register: menagerie_consumer
+
+    - name: Create the consumer directory before the first container
+      ansible.builtin.file:
+        path: /run/wyrwood/containers/menagerie
+        state: directory
+        owner: wyrwood
+        group: wyrwood
+        mode: "0700"
+      when: not menagerie_consumer.stat.exists
+
 - name: Inspect the Menagerie data volume before changing the image
   community.docker.docker_volume_info:
     name: menagerie_menagerie-data
@@ -75,6 +103,26 @@
     mode: "0644"
   diff: false
   notify: Restart Menagerie
+
+- name: Create the new agent container for its Wyrwood binding
+  ansible.builtin.command:
+    argv: [docker, compose, create, menagerie]
+    chdir: "{{ menagerie_dir }}"
+  when:
+    - menagerie_workspace_owner is defined
+    - not menagerie_container.exists
+    - not ansible_check_mode
+
+- name: Wait for Wyrwood to provide the new workspace host's sockets
+  ansible.builtin.wait_for:
+    path: "/run/wyrwood/containers/menagerie/{{ item }}"
+    timeout: 30
+  loop:
+    - vault.sock
+    - ssh-agent.sock
+  when:
+    - menagerie_workspace_owner is defined
+    - not ansible_check_mode
 
 - name: Start the project
   community.docker.docker_compose_v2:
