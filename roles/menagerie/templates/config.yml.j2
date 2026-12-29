@@ -5,10 +5,17 @@ runner-image: ghcr.io/wyrd-company/menagerie:{{ menagerie_runner_version }}
 # Definitions get no variables from Menagerie's environment
 local-env: []
 
+{% if menagerie_agent_controller is defined %}
+controller:
+  name: {{ menagerie_agent_controller.name | to_json }}
+  address: {{ menagerie_agent_controller.address | to_json }}
+  host-key: {{ menagerie_agent_controller['host-key'] | to_json }}
+{% else %}
 oidc:
   issuer: https://pocketid.internal
   client-id: {{ menagerie_ids.oidc_client_id }}
   redirect-url: https://{{ menagerie_name }}/auth/callback
+{% endif %}
 
 # GitHub Apps, signed through Wyrwood's vault.sock. See menagerie_github_apps.
 github-apps:

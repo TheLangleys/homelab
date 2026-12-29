@@ -7,6 +7,11 @@
 # accounts_services: that would give it home /nonexistent and shell nologin, and it needs /home/workspaces and bash.
 # The Wyrwood agent is in its group (gid 1000), added by hand, for the workspace sockets.
 
+menagerie_agent_controller:
+  name: gtr6
+  address: ssh://192.168.0.45:8022
+  host-key: SHA256:XaLG9bnh7jjAj7cJYwOTZ2h/Y/xd5zjWQL/pHhMS/UM
+
 menagerie_github_apps:
   - name: wyrd-automation
     id_key: wyrd_automation_app_id

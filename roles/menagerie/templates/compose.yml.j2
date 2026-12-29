@@ -14,10 +14,12 @@ services:
       SSL_CERT_FILE: /etc/ssl/certs/ca-certificates.crt
       # The host's name, not the container's.
       HOSTNAME: {{ ansible_facts.hostname }}
+{% if menagerie_agent_controller is not defined %}
     labels:
       caddy: {{ menagerie_name }}
       caddy.reverse_proxy: "{{ '{{' }}upstreams 8080{{ '}}' }}"
       caddy.import: openbao_tls
+{% endif %}
     # Long-form binds, so Docker never creates a missing source.
     volumes:
       - type: bind
