@@ -1,0 +1,41 @@
+# Managed by Ansible (homelab repo, role menagerie_controller).
+name: menagerie-controller
+
+services:
+  menagerie-controller:
+    image: {{ menagerie_controller_image }}
+    container_name: menagerie-controller
+    restart: unless-stopped
+    ports:
+      - "{{ menagerie_controller_bind_address }}:8022:8022"
+    environment:
+      SSL_CERT_FILE: /etc/ssl/certs/ca-certificates.crt
+    labels:
+      # Menagerie loads its configuration at startup.
+      foo.wyrd.menagerie-controller-config: "{{ lookup('ansible.builtin.template', 'config.yml.j2') | hash('sha256') }}"
+      caddy: {{ menagerie_controller_name }}
+      caddy.import: openbao_tls
+      caddy.reverse_proxy: "{{ '{{' }}upstreams 8080{{ '}}' }}"
+      caddy.reverse_proxy.health_uri: /healthz
+    volumes:
+      - type: bind
+        source: ./config
+        target: /etc/menagerie
+        read_only: true
+        bind: { create_host_path: false }
+      - type: bind
+        source: /etc/ssl/certs/ca-certificates.crt
+        target: /etc/ssl/certs/ca-certificates.crt
+        read_only: true
+        bind: { create_host_path: false }
+      - menagerie-data:/var/lib/menagerie
+    networks:
+      - homelab
+
+networks:
+  homelab:
+    external: true
+
+volumes:
+  menagerie-data:
+    name: {{ menagerie_controller_volume }}

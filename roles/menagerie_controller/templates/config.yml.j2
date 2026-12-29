@@ -1,0 +1,8 @@
+# Managed by Ansible (homelab repo, role menagerie_controller).
+oidc:
+  issuer: {{ menagerie_controller_oidc_issuer | to_json }}
+  client-id: {{ menagerie_controller_settings.oidc_client_id | to_json }}
+  redirect-url: {{ ('https://' ~ menagerie_controller_name ~ '/auth/callback') | to_json }}
+
+agents:
+  listen: ":8022"

@@ -43,6 +43,7 @@ Policies in `wyrwood` that Wyrwood bindings use are edited in Wyrwood's interfac
 | `homelab/arcane` | `encryption_key` | `arcane` |
 | `homelab/b2/clickhouse` | `key_id`, `application_key` | `clickhouse` (archive and backups) |
 | `homelab/b2/menagerie` | `key_id`, `application_key` | `menagerie` (pre-upgrade backups) |
+| `homelab/b2/menagerie-controller` | `bucket`, `key_id`, `application_key`, `age_recipient` (public recipient) | [Menagerie controller daily backup](menagerie-controller.md#back-up-the-controller) |
 | `homelab/deck/host` | `private_key`: Deck's SSH host key (`deck-bootstrap.fish`) | Deck, through Wyrwood |
 | `homelab/clickhouse/<user>` | `password` | `clickhouse`, `otel_gateway` (`otel`), `grafana` (`reader`) |
 | `homelab/clickhouse/ssh-host` | `private_key`: ClickHouse's OpenSSH Ed25519 host key (`clickhouse-ssh-host.fish`) | `clickhouse`, when a user has `ssh_public_key` |
@@ -56,6 +57,7 @@ Policies in `wyrwood` that Wyrwood bindings use are edited in Wyrwood's interfac
 | `homelab/kynes/service` | `oidc_client_id`, `oidc_client_secret`, `cookie_key` | Ansible reads the client ID and Kynes reads the two secrets through Wyrwood |
 | `homelab/kynes/operators/<handle>` | `private-key` | Kynes creates and reads the operator signing key through Wyrwood |
 | `homelab/menagerie` | `oidc_client_id`, and `<app>_app_id` for each GitHub App in `menagerie_github_apps`, such as `wyrd_automation_app_id` | `menagerie` |
+| `homelab/menagerie/controller` | `oidc_client_id` | [Standalone Menagerie controller](menagerie-controller.md) |
 | `homelab/nats/nsc` | `tgz`: the nsc stores and keys (operator, accounts, users) | `nats-user.fish` |
 | `homelab/nats/server` | `resolver`: operator and account JWTs | `nats` |
 | `homelab/nats/<user>` | `creds` | `nats` (`admin`), `clickhouse` (`clickhouse`), Trowel (`trowel`), Deck (`deck`), and Gelato (`gelato`), through Wyrwood |

@@ -17,6 +17,8 @@ The initial inventory comes from the Ansible configuration and read-only checks 
 
 ## Services and workloads
 
+`wtr-pro` hosts shared services including the [Menagerie controller](menagerie-controller.md). `docker-infra` also provides shared infrastructure such as ingress, DNS, and sign-in. `m1-1295` hosts ad-hoc household services configured through Arcane. Prefer the shared-services hosts when placing software the homelab's workspace hosts depend on.
+
 | Where | What to keep current |
 | --- | --- |
 | Docker fleet | Wyrwood controller and host agents, Arcane manager and worker agents, OpenTelemetry gateway and host collectors, and the workers' Docker socket proxies. Each of the three controller or gateway stacks shares [a version pin](../group_vars/all.yml) with its agents. See [Upgrade Wyrwood](wyrwood-upgrade.md). |

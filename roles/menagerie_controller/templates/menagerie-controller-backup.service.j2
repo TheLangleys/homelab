@@ -1,0 +1,15 @@
+# Managed by Ansible (homelab repo, role menagerie_controller).
+[Unit]
+Description=Back up the Menagerie controller to Backblaze B2
+Wants=network-online.target
+After=docker.service network-online.target
+OnFailure=menagerie-controller-backup-alert.service
+
+[Service]
+Type=oneshot
+UMask=0077
+RuntimeDirectory=menagerie-controller-backup
+RuntimeDirectoryMode=0700
+LoadCredential=b2.conf:{{ menagerie_controller_dir }}/backup/b2.conf
+TimeoutStartSec=30m
+ExecStart={{ menagerie_controller_dir }}/backup/backup-online.sh "{{ menagerie_controller_volume }}" "{{ menagerie_controller_dir }}" "{{ menagerie_controller_backup.bucket }}" "{{ menagerie_controller_backup.age_recipient }}"

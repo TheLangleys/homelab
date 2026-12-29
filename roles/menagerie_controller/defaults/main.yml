@@ -1,0 +1,11 @@
+---
+menagerie_controller_dir: /opt/docker/menagerie-controller
+menagerie_controller_image: ghcr.io/wyrd-company/menagerie:0.6.3
+menagerie_controller_name: menagerie-controller.internal
+menagerie_controller_volume: menagerie-controller_menagerie-data
+menagerie_controller_uid: 10001
+menagerie_controller_oidc_issuer: https://pocketid.internal
+menagerie_controller_secret_path: homelab/menagerie/controller
+menagerie_controller_backup_secret_path: homelab/b2/menagerie-controller
+menagerie_controller_backup_at: "*-*-* 05:00"
+menagerie_controller_backup_alert_url: https://ntfy.internal/homelab

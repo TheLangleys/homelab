@@ -1,0 +1,8 @@
+# Managed by Ansible (homelab repo, role menagerie_controller).
+[Unit]
+Description=Report a failed Menagerie controller backup
+
+[Service]
+Type=oneshot
+LoadCredential=ntfy-header:{{ menagerie_controller_dir }}/backup/ntfy-header
+ExecStart=/usr/bin/curl --silent --show-error --fail --max-time 20 --output /dev/null --header @%d/ntfy-header --header "Title: Menagerie controller backup failed" --header "Priority: high" --data "Inspect menagerie-controller-backup.service on %H." {{ menagerie_controller_backup_alert_url }}

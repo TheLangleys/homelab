@@ -1,0 +1,10 @@
+# Managed by Ansible (homelab repo, role menagerie_controller).
+[Unit]
+Description=Daily backup of the Menagerie controller
+
+[Timer]
+OnCalendar={{ menagerie_controller_backup_at }}
+Persistent=true
+
+[Install]
+WantedBy=timers.target

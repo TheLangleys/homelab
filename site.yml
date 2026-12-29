@@ -179,6 +179,13 @@
   roles:
     - menagerie
 
+- name: Menagerie controller
+  hosts: menagerie_controller:&managed
+  become: true
+  tags: menagerie_controller
+  roles:
+    - menagerie_controller
+
 - name: CachyOS workstations
   hosts: workstations
   remote_user: ansible
