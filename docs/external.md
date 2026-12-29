@@ -255,8 +255,7 @@ start (restart them); Gelato reads it on each NATS connection and Git hook push 
 list (`admin` and `workspace`), where adding would restrict the user. Removing a subject means revoking the old JWT
 (`nsc revocations`).
 
-Streams and consumers are declared in `host_vars` and kept by role `nats`, except Deck's stream `DECK` and bucket
-`deck-threads`, which Deck creates and corrects itself at start.
+The `nats` role manages the streams, consumers, and KV buckets declared in `host_vars`. The `repo-registry` bucket is file-backed, keeps 10 revisions per key, and has no TTL. The existing `workspace` credentials in `kv/homelab/nats/workspace` already allow reads and writes to it. Deck creates and manages its own stream `DECK` and bucket `deck-threads` at startup.
 
 ## Deck
 

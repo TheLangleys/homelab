@@ -29,5 +29,8 @@ nats_streams: {}
 # Each: {stream, name}.
 nats_consumers: []
 
-# The CLI image that manages streams and consumers, as user admin (its .creds, from OpenBao, root-only on the host).
+# JetStream KV buckets in account APP: name: {history}. All are file-backed with no TTL.
+nats_kv_buckets: {}
+
+# The CLI image that manages JetStream as user admin (its .creds, from OpenBao, root-only on the host).
 nats_box_version: 0.20.2
