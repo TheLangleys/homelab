@@ -5,10 +5,16 @@
 # unprivileged_userns and deny CAP_SYS_ADMIN. Ubuntu 26.04 uses abi/5.0 with @{exec_path};
 # Ubuntu 24.04 uses abi/4.0 without @{exec_path}.
 
+- name: Check whether the kernel supports the AppArmor user namespace restriction
+  ansible.builtin.stat:
+    path: /proc/sys/kernel/apparmor_restrict_unprivileged_userns
+  register: menagerie_apparmor_userns
+
 - name: Check whether AppArmor ABI 5.0 is available
   ansible.builtin.stat:
     path: /etc/apparmor.d/abi/5.0
   register: menagerie_apparmor_abi_5
+  when: menagerie_apparmor_userns.stat.exists
 
 - name: Install the devcontainer Chrome sandbox AppArmor profile
   ansible.builtin.template:
@@ -19,3 +25,4 @@
     mode: "0644"
     validate: /usr/sbin/apparmor_parser -Q -K %s
   notify: Reload devcontainer AppArmor profile
+  when: menagerie_apparmor_userns.stat.exists
