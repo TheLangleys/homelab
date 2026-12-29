@@ -2,3 +2,19 @@
 # Turing Pi RK1 (arm64, 32 GB), Ubuntu 26.04 with Armbian's RK1 kernel. Docker Swarm worker for Arcane.
 # The boot files live on eMMC. The system and /srv live on a 500 GB NVMe SSD.
 # No uid-1000 account.
+
+wyrwood_access_groups:
+  - name: workspaces
+    gid: 1000
+
+menagerie_workspace_owner: "1000"
+menagerie_operator_key: menagerie-rk4
+menagerie_agent_controller:
+  name: 4-rk1
+  address: ssh://192.168.0.45:8022
+  host-key: SHA256:XaLG9bnh7jjAj7cJYwOTZ2h/Y/xd5zjWQL/pHhMS/UM
+
+menagerie_github_apps:
+  - name: wyrd-automation
+    id_key: wyrd_automation_app_id
+    transit_key: gh-app-wyrd-automation

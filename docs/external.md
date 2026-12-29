@@ -100,6 +100,7 @@ Controller `wyrwood.internal` (docker-infra); an agent on every Docker host. [Up
 | docker-infra | name `homelab-runner` | `homelab-runner` | 1502 `homelab-runner` |
 | gtr6 | compose `menagerie/menagerie` | `menagerie` | 1000 `workspaces` |
 | gtr6 | name `devcontainer-<slug>`, one per workspace | `workspace`, `xolotl-client-key` | 1000 `workspaces` |
+| 4-rk1 pilot | compose `menagerie/menagerie`, directory `menagerie` | `menagerie-rk4` | 981 `wyrwood` |
 | ser6-max | compose `hermes/hermes` | `hermes-agent` | |
 | tinomen-dev | name `devcontainer-homelab` (additional policy) | `homelab-agent` | 1000 `tinomen` |
 | wtr-pro | compose `ntfy/secrets`, directory `ntfy-secrets` | `ntfy`: read `kv/data/homelab/ntfy` | |
@@ -114,6 +115,8 @@ Access groups 1502 through 1508 are created by role `wyrwood_agent` (`wyrwood_ac
 added to `workspaces` by hand.
 
 Menagerie manages the GTR6 workspace policies through its **Policies** screen. The next workspace apply, start, or rebuild replaces edits made directly in Wyrwood. The operator key is `menagerie-gtr6-3`, offered as `menagerie-operator-3`. Use the live Wyrwood grant to verify which policies it can list and bind and which bindings it can see.
+
+Each RK1 has a separate Wyrwood service policy and Transit signer. On `4-rk1`, policy `menagerie-rk4` offers the `menagerie-rk4` Ed25519 Transit signer. Give that signer Read and Bind on `4-rk1` for the workspace policies the board applies. The service uses the Wyrwood agent's existing primary group so the binding can be saved before Apply. Menagerie adds that group when starting its services as the workspace root's owner. Ansible adds the `workspaces` group (GID 1000) to the Wyrwood agent for workspace containers. It also initializes an empty shared mnemonic vault that keeps its notes on the board.
 
 See the [Menagerie enrollment plan](menagerie-controller.md#stage-the-joins) for the GTR6 policy baseline and the differences on tinomen-dev. Check live grants and selections before each join.
 
@@ -169,7 +172,7 @@ their row. `github-apps` is needed only for more than one App. Anything that cal
 Each host names the Apps it signs in as in `menagerie_github_apps` in its `host_vars`, one entry each with its `name`
 (the App's login without `[bot]`), the OpenBao key holding its id (`id_key`, `<app>_app_id` with underscores) and its
 Transit key (`gh-app-<name>`). gtr6 has `wyrd-automation` first and `iradesa-automation`. tinomen-dev has
-`wyrd-automation` first, followed by `mmenm-automation` and `thelangleys-automation`. To add an App to a host:
+`wyrd-automation` first, followed by `mmenm-automation` and `thelangleys-automation`. The `4-rk1` pilot configures `wyrd-automation`. To add an App to a host:
 import its private key into Transit, add its id to the
 `homelab/menagerie` secret, grant `update` on `transit/sign/<transit key>/sha2-256` in the Wyrwood policy of the
 host's Menagerie, add the entry, and name it as the credential of the backup repository or template on **Change
