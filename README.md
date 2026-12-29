@@ -81,9 +81,8 @@ For rollback, revert the Ansible change first so the next Apply stops enforcing 
 A fresh host has only the installer's account and a password, so its first step is by hand. As that account, with `sudo`:
 
 1. Create `agent` (uid 1500) with the operator's public key in `~agent/.ssh/authorized_keys` and `agent ALL=(ALL) NOPASSWD: ALL` in `/etc/sudoers.d/agent`.
-2. Add the host to `inventory/hosts.yml` and give it a `host_vars` file.
+2. Add the host to `inventory/hosts.yml` and give it a `host_vars` file. Putting a Docker worker in `docker_workers` automatically adds its socket proxy to the edge ingress manager on `docker-infra`.
 3. Run the playbook from a workstation, limited to the new host: `ansible-playbook site.yml --limit <host> --skip-tags runner`. It turns off password login, so step 1 must work first. The Apply workflow connects as `ansible`, which this first run creates, so until then Apply reports the host unreachable.
-4. For a Docker worker, add it to `edge_socket_proxies` (docker-infra) only after that run has started its socket proxy.
 
 ### Workstations
 
@@ -97,7 +96,7 @@ Docker requires active availability for standalone containers to attach to an ov
 Swarm join, Wyrwood enrollment and Menagerie binding before the first Apply. The workstation play updates
 Wyrwood through its pinned AUR package and deploys Menagerie, the Arcane agent, and the read-only Docker socket
 proxy. The workstation runs no Caddy: the edge ingress manager on docker-infra reads its Docker labels through
-the socket proxy (`edge_socket_proxies`) and serves its Menagerie instance.
+the socket proxy (derived from `docker_workers`) and serves its Menagerie instance.
 
 The play also installs the standard `agent` account with the operator and `homelab-agent` SSH keys and passwordless
 sudo. The `homelab` workspace runs on this workstation, so its firewall allows SSH on `docker_gwbridge`, the

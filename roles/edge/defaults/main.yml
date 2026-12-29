@@ -7,7 +7,7 @@
 edge_dir: /opt/docker/edge
 edge_data: /srv/edge
 
-edge_ingress_version: 0.2.1
+edge_ingress_version: 0.2.2
 edge_coredns_version: 1.15.0
 edge_pihole_version: 2026.11.0
 edge_tailscale_version: v1.104.4
@@ -35,7 +35,8 @@ edge_tunnels:
   - iradesa
 
 # Hosts whose Docker engine Caddy reads labels from, through each host's read-only socket proxy (role docker_agent).
-edge_socket_proxies: []
+# Derived from the docker_workers inventory group so worker hosts and edge proxies cannot drift.
+edge_socket_proxies: "{{ groups.get('docker_workers', []) | map('extract', hostvars, 'inventory_hostname_short') | sort | list }}"
 
 # Fixed addresses.
 edge_opnsense_url: https://10.99.0.1
