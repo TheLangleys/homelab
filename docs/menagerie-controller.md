@@ -19,19 +19,35 @@ The persistent timer runs daily at 05:00 host time. It takes an online SQLite ba
 
 - Use a dedicated private B2 bucket with a read/write application key scoped to that bucket and the `controller/` prefix. Set a B2 lifecycle rule for that prefix to hide objects after 30 days and delete hidden versions after one day. Store the destination and credentials as `bucket`, `key_id`, and `application_key` at `kv/homelab/b2/menagerie-controller`.
 - Keep the post-quantum age recovery identity under operator control, with a recoverable copy away from both `wtr-pro` and the bucket. Import the exact public `age1pq1…` recipient into `age_recipient` at the same secret path. Match its SHA-256, calculated without a trailing newline, to the approved value in `host_vars/wtr-pro.internal.yml`. To rotate, update the secret and the inventory digest together, Apply, then run `systemctl start menagerie-controller-backup.service` on `wtr-pro` and verify the fresh backup with the new identity. Keep the previous identity until its backups expire. The role installs pinned age 1.4.0. Use age 1.3 or later and separate operator-controlled download credentials for a restore. [age release and checksums](https://github.com/FiloSottile/age/releases/tag/v1.4.0)
-- Apply requires the first verified backup. On `wtr-pro`, find the object and ciphertext SHA-256 in `journalctl -u menagerie-controller-backup.service` and see the next run in `systemctl list-timers menagerie-controller-backup.timer`. Keep the object name and logged digest in an operator-controlled record away from both `wtr-pro` and the bucket so they are available after a host loss. The alert uses wtr-pro's configured HTTPS ntfy URL. In the disposable setup, test failure notification with a fixture backup and a destination that denies upload. Confirm that the alert and journal identify the failed run.
+- Apply requires the first verified backup. On `wtr-pro`, find the object and ciphertext SHA-256 in `journalctl -u menagerie-controller-backup.service` and see the next run in `systemctl list-timers menagerie-controller-backup.timer`. After the first backup and at least once a week, copy the latest successful object's name and logged digest into an operator-controlled record away from `wtr-pro` and the bucket. After a host loss, restore the newest recorded object that is still in B2. Capture digests more often if recovery needs a more recent point than the weekly record. The alert uses wtr-pro's configured HTTPS ntfy URL. In the disposable setup, test failure notification with a fixture backup and a destination that denies upload. Confirm that the alert and journal identify the failed run.
 
 ### Prove a restore off the controller
 
-1. In a disposable VM, make a root-only staging directory and generate a throwaway post-quantum age identity. Run a fixture controller backup to its public recipient. Download the exact `controller/<timestamp>.tar.gz.age` from the fixture destination. Run `sha256sum <archive.tar.gz.age>` and match it to the digest recorded for that object. Stop if the digest is missing or differs. Decrypt with `age --decrypt -i <fixture-identity> -o <archive.tar.gz> <archive.tar.gz.age>`. Extract it and confirm Compose, configuration, database, and controller key are present. Run `sqlite3 -readonly state/menagerie.db 'PRAGMA integrity_check;'` and require `ok`.
+1. In a disposable VM, make a root-only staging directory and generate a throwaway post-quantum age identity. Start the fixture controller with test host and registration records and record its SSH fingerprint. Run the backup service with the fixture recipient and destination. Download the exact `controller/<timestamp>.tar.gz.age` from the fixture destination. Run `sha256sum <archive.tar.gz.age>` and match it to the digest recorded for that object. Stop if the digest is missing or differs. Decrypt with `age --decrypt -i <fixture-identity> -o <archive.tar.gz> <archive.tar.gz.age>`. Extract it and confirm Compose, configuration, database, and controller key are present. Run `sqlite3 -readonly state/menagerie.db 'PRAGMA integrity_check;'` and require `ok`.
 2. Restore `state/` into a fresh local volume. Set the volume directory and restored state ownership to `10001:10001`, the state directory to `0700`, and the database and key to `0600`. Use the archived Compose image version and configuration as reference. Give the disposable controller an isolated network and disposable OIDC settings, with no published ports and no route from live agents.
 3. Start the disposable controller and check its internal `/healthz` endpoint. Compare the SSH fingerprint in its startup log with the fingerprint recorded from the source fixture controller. Check that the controller displays the expected host and registration records using the disposable identity provider. Record the fixture object name and results, then remove the disposable VM and its throwaway recovery materials.
 
-For the production backup, download the exact object with the operator's B2 read credential. Match its ciphertext SHA-256 to the digest recorded off-host before decrypting. Decrypt and check SQLite integrity on the computer that holds the operator's age identity.
+To verify the first production backup, download the exact object logged by the backup service from the private B2 bucket using an operator-controlled read credential. On the computer that holds the recovery identity, set the paths and the logged ciphertext digest, then run this with Bash, age 1.3 or later, and SQLite. The integrity check must print `ok`.
+
+```bash
+archive=/path/to/downloaded-backup.tar.gz.age
+identity=/path/to/recovery-identity
+digest=SHA256_FROM_THE_BACKUP_LOG
+
+(
+    set -euo pipefail
+    umask 077
+    restore_dir=$(mktemp -d)
+    trap 'rm -rf -- "$restore_dir"' EXIT
+    printf '%s  %s\n' "$digest" "$archive" | sha256sum --check
+    age --decrypt -i "$identity" "$archive" | tar -xzOf - state/menagerie.db > "$restore_dir/menagerie.db"
+    sqlite3 -readonly "$restore_dir/menagerie.db" 'PRAGMA integrity_check;' | grep -x ok
+)
+```
 
 ### Recover the live controller
 
-An older database can restore approvals for retired hosts or keys. Before an operator-approved recovery, let running Apply jobs finish and defer further full Apply runs and merges that trigger them. Use the recovery play to manage the listener and backup units until verification is complete. [Recover an older controller database](https://wyrd.foo/docs/menagerie/backup-menagerie/#recover-an-older-controller-database)
+An older database can restore approvals for retired hosts or keys. Select the newest recorded backup still in B2 and verify its ciphertext SHA-256 against the off-host record before decrypting. Before an operator-approved recovery, let running Apply jobs finish and defer further full Apply runs and merges that trigger them. Use the recovery play to manage the listener and backup units until verification is complete. [Recover an older controller database](https://wyrd.foo/docs/menagerie/backup-menagerie/#recover-an-older-controller-database)
 
 1. Block remote agent access before restoring data. Set `menagerie_controller_accept_agents: false` through Ansible to remove the published port and bind SSH to loopback in the container. Verify that LAN and overlay clients cannot connect. The recovery play stops the backup timer and any running backup service before stopping the controller. It saves the current state, moves aside the current database, WAL, and SHM, and installs the verified snapshot and key with their original permissions. Start the controller with agent access still closed.
 2. Compare the restored host fingerprints with the current approvals. Remove retired hosts with no workspace records. Keep retired hosts that still have workspace records blocked.
