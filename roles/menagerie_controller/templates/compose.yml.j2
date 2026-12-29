@@ -36,6 +36,7 @@ services:
   http:
     image: {{ menagerie_controller_http_proxy_image }}
     container_name: menagerie-controller-http
+    depends_on: [menagerie-controller]
     restart: "no"
     user: "65534:65534"
     cap_drop: [ALL]
