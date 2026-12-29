@@ -186,28 +186,6 @@
       {{ 'restarted' if (menagerie_controller_desired_hashes.stdout_lines | sort
                          != menagerie_controller_deployed_hashes.stdout_lines | sort) else 'started' }}
 
-- name: Check that an unlisted LAN host cannot open the published port
-  ansible.builtin.wait_for:
-    host: "{{ hostvars[inventory_hostname].menagerie_controller_bind_address }}"
-    port: 8022
-    state: stopped
-    connect_timeout: 2
-    timeout: 8
-  delegate_to: "{{ menagerie_controller_denied_probe_host }}"
-  become: false
-  when: menagerie_controller_accept_agents | bool
-
-- name: Check that each listed workspace host receives the SSH banner
-  ansible.builtin.wait_for:
-    host: "{{ hostvars[inventory_hostname].menagerie_controller_bind_address }}"
-    port: 8022
-    search_regex: '^SSH-2[.]0-'
-    timeout: 12
-  loop: "{{ menagerie_controller_agent_hosts | list }}"
-  delegate_to: "{{ item }}"
-  become: false
-  when: menagerie_controller_accept_agents | bool
-
 - name: Wait for the controller container before backing it up
   ansible.builtin.command:
     argv:
@@ -221,6 +199,28 @@
   until: menagerie_controller_container.rc == 0 and menagerie_controller_container.stdout == 'healthy'
   retries: 18
   delay: 5
+
+- name: Check that each listed workspace host receives the SSH banner
+  ansible.builtin.wait_for:
+    host: "{{ hostvars[inventory_hostname].menagerie_controller_bind_address }}"
+    port: 8022
+    search_regex: '^SSH-2[.]0-'
+    timeout: 12
+  loop: "{{ menagerie_controller_agent_hosts | list }}"
+  delegate_to: "{{ item }}"
+  become: false
+  when: menagerie_controller_accept_agents | bool
+
+- name: Check that an unlisted LAN host cannot open the published port
+  ansible.builtin.wait_for:
+    host: "{{ hostvars[inventory_hostname].menagerie_controller_bind_address }}"
+    port: 8022
+    state: stopped
+    connect_timeout: 2
+    timeout: 8
+  delegate_to: "{{ menagerie_controller_denied_probe_host }}"
+  become: false
+  when: menagerie_controller_accept_agents | bool
 
 - name: Run the first controller backup before handing off
   ansible.builtin.command:
