@@ -16,11 +16,14 @@
       - menagerie_controller_settings.oidc_client_id | default('', true) | length > 0
       - menagerie_controller_backup.bucket | default('') is match('^[A-Za-z0-9-]{6,50}$')
       - menagerie_controller_backup.key_id | default('') is match('^[A-Za-z0-9]+$')
-      - menagerie_controller_backup.application_key | default('') is match('^[A-Za-z0-9]+$')
+      - menagerie_controller_backup.application_key | default('') is match('^[A-Za-z0-9/+]+={0,2}$')
       - menagerie_controller_backup.age_recipient | default('') is match('^age1[a-z0-9]{58}$')
       - menagerie_controller_alert.token | default('') is match('^[A-Za-z0-9_-]+$')
+    fail_msg: >-
+      Check the local bind address, oidc_client_id in {{ menagerie_controller_secret_path }},
+      bucket, key_id, application_key and age_recipient in {{ menagerie_controller_backup_secret_path }},
+      and the token in homelab/ntfy/homelab.
     quiet: true
-  no_log: true
 
 - name: Install controller backup tools
   ansible.builtin.apt:
@@ -91,25 +94,6 @@
   no_log: true
   diff: false
 
-- name: Start the controller Compose project
-  community.docker.docker_compose_v2:
-    project_src: "{{ menagerie_controller_dir }}"
-    state: present
-    wait: true
-    wait_timeout: 90
-  when: not (ansible_check_mode and menagerie_controller_dirs is changed)
-
-- name: Wait for the controller through Caddy
-  ansible.builtin.uri:
-    url: "https://{{ menagerie_controller_name }}/healthz"
-    use_proxy: false
-    timeout: 5
-  register: menagerie_controller_health
-  until: menagerie_controller_health.status == 200
-  retries: 12
-  delay: 5
-  when: not ansible_check_mode
-
 - name: Install the controller backup units
   ansible.builtin.template:
     src: "{{ item }}.j2"
@@ -130,3 +114,28 @@
     enabled: true
     state: "{{ 'restarted' if menagerie_controller_units is changed else 'started' }}"
   when: not (ansible_check_mode and menagerie_controller_units is changed)
+
+- name: Start the controller Compose project
+  community.docker.docker_compose_v2:
+    project_src: "{{ menagerie_controller_dir }}"
+    state: present
+    wait: true
+    wait_timeout: 90
+  when: not (ansible_check_mode and menagerie_controller_dirs is changed)
+
+- name: Run the first controller backup before handing off
+  ansible.builtin.command:
+    cmd: systemctl start menagerie-controller-backup.service
+    creates: "{{ menagerie_controller_dir }}/backup/last-verified"
+  when: not ansible_check_mode
+
+- name: Wait for the controller through Caddy
+  ansible.builtin.uri:
+    url: "https://{{ menagerie_controller_name }}/healthz"
+    use_proxy: false
+    timeout: 5
+  register: menagerie_controller_health
+  until: menagerie_controller_health.status == 200
+  retries: 12
+  delay: 5
+  when: not ansible_check_mode

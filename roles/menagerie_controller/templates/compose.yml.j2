@@ -6,8 +6,10 @@ services:
     image: {{ menagerie_controller_image }}
     container_name: menagerie-controller
     restart: unless-stopped
+{% if menagerie_controller_accept_agents | bool %}
     ports:
       - "{{ menagerie_controller_bind_address }}:8022:8022"
+{% endif %}
     environment:
       SSL_CERT_FILE: /etc/ssl/certs/ca-certificates.crt
     labels:

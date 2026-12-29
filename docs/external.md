@@ -119,13 +119,7 @@ rebuild. Its operator key, `menagerie-gtr6-3` (offered as `menagerie-operator-3`
 `xolotl-client-key`, `deck-client`, `operator-boblangley`, `operator-iradesa` and `homelab-agent` on gtr6; a binding
 holding any other policy is hidden from it.
 
-The Policies screen settings, saved on 2026-11-20:
-
-- Required: `workspace`, `xolotl-client-key` and `deck-client`.
-- Multi-select group `Operator`: `operator-boblangley` and `operator-iradesa`.
-- Optional: `homelab-agent`.
-
-On 2026-11-20 every workspace's binding held the required policies and at least one `Operator` policy, all conforming.
+See the [Menagerie enrollment plan](menagerie-controller.md#stage-the-joins) for the GTR6 policy baseline and the differences on tinomen-dev. Check live grants and selections before each join.
 
 When these settings change: saving a newly required policy adds it to each stored selection, and queues an apply job
 for each changed workspace whose folder exists. The save alone does not show that Wyrwood changed, so check each row

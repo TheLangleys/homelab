@@ -17,13 +17,14 @@ The initial inventory comes from the Ansible configuration and read-only checks 
 
 ## Services and workloads
 
-`wtr-pro` hosts shared services including the [Menagerie controller](menagerie-controller.md). `docker-infra` also provides shared infrastructure such as ingress, DNS, and sign-in. `m1-1295` hosts ad-hoc household services configured through Arcane. Prefer the shared-services hosts when placing software the homelab's workspace hosts depend on.
+`wtr-pro` hosts shared services and is the assigned host for the [Menagerie controller](menagerie-controller.md). `docker-infra` also provides shared infrastructure such as ingress, DNS, and sign-in. `m1-1295` hosts ad-hoc household services configured through Arcane. Prefer the shared-services hosts when placing software the homelab's workspace hosts depend on.
 
 | Where | What to keep current |
 | --- | --- |
 | Docker fleet | Wyrwood controller and host agents, Arcane manager and worker agents, OpenTelemetry gateway and host collectors, and the workers' Docker socket proxies. Each of the three controller or gateway stacks shares [a version pin](../group_vars/all.yml) with its agents. See [Upgrade Wyrwood](wyrwood-upgrade.md). |
 | `docker-infra` | Homelab Ingress Manager and its bundled Caddy and plugins, Go dependencies and base images, CoreDNS, Pi-hole and its blocklists, the Tailscale subnet router, Cloudflare Tunnel (`cloudflared`), Pocket ID, Xolotl, and the self-hosted GitHub Actions runner. Xolotl's [Codex client version for model discovery](../roles/wyrd/templates/config.toml.j2) is a separate pin. |
 | `wtr-pro` | NATS and JetStream, `nats-box` and `nsc` for stream management and credential provisioning, ClickHouse and its schemas and backup tooling, Grafana and the ClickHouse datasource plugin, ntfy and its curl sidecar, Trowel, Deck, [Kynes](external.md#kynes), [Kiroshi](external.md#kiroshi), and [Gelato](external.md#gelato). The [ntfy provisioning script](../scripts/openbao/ntfy-users.fish) also pins the ntfy image. |
+| `wtr-pro` Menagerie | [Controller image pin](../roles/menagerie_controller/defaults/main.yml) and its SQLite, age, and rclone backup tools. The [controller runbook](menagerie-controller.md) covers activation and recovery. |
 | `ser6-max` | PostgreSQL 18 and pgvector. Arcane runs Hermes with the `latest` tag. An OtterWiki project definition uses tag `2` and had no container at inventory time. |
 | `m1-1295` | Arcane runs Dashy with the `latest` tag. |
 | `gtr6` | Menagerie server, its [job runner image](../roles/menagerie/defaults/main.yml), the [registered Workspace template](external.md#wyrwood), and the host's `dcb` and `toha` packages. The 11 running devcontainers have their own base images, Features, toolchains, and packages. Track T3 Code Server, Dagu, coding-agent CLIs, language runtimes, package managers, workspace Ansible, dotfiles, skills, and shared workflows where installed. |
@@ -33,7 +34,7 @@ The initial inventory comes from the Ansible configuration and read-only checks 
 - **Deployment tooling.** The Ansible playbooks, workstation Ansible environment, `ansible-core`, Galaxy collections, Python `hvac`, the GitHub Actions runner base image and OS packages, `actions/checkout`, and `gh-vault-agent-app-token`. The [Apply workflow](../.github/workflows/apply.yml) skips the [runner](../roles/runner/files/Dockerfile) itself.
 - **Certificates, keys, and client tools.** Homelab root and intermediate CAs, Caddy ACME certificates, [Ansible-issued service TLS certificates](../roles/service_cert/defaults/main.yml), SSH user certificates and trust stores, package signing keys, and credentials with expiry or rotation requirements. Include operator tools such as Tailscale, `bao`, Deck, and `ssh-cert-refresh`.
 - **External integrations.** Cloudflare routes and DNS, GitHub Apps and webhooks, Pocket ID OIDC clients, Wyrwood bindings, and the Deck Discord bot integration. See [configuration outside Ansible](external.md).
-- **Backups and recovery.** ClickHouse archive and backup jobs, Backblaze B2 credentials and lifecycle rules, and the applicable backup tooling and restore procedures for OpenBao, Proxmox guests, stateful services, and workspaces. The [B2 backup configuration](external.md#backblaze-b2) covers ClickHouse.
+- **Backups and recovery.** Track Backblaze B2 credentials and lifecycle rules for the [ClickHouse archive and backups](external.md#backblaze-b2) and the [Menagerie controller backup](menagerie-controller.md#back-up-the-controller). Track backup tooling and restore procedures for OpenBao, Proxmox guests, stateful services, and workspaces.
 
 ## Inventory gaps
 

@@ -13,3 +13,4 @@ RuntimeDirectoryMode=0700
 LoadCredential=b2.conf:{{ menagerie_controller_dir }}/backup/b2.conf
 TimeoutStartSec=30m
 ExecStart={{ menagerie_controller_dir }}/backup/backup-online.sh "{{ menagerie_controller_volume }}" "{{ menagerie_controller_dir }}" "{{ menagerie_controller_backup.bucket }}" "{{ menagerie_controller_backup.age_recipient }}"
+ExecStartPost=/usr/bin/touch {{ menagerie_controller_dir }}/backup/last-verified
