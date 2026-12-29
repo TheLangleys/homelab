@@ -67,9 +67,11 @@
         - /workspaces/.shared/caches/uv/tools
         - /workspaces/.shared/caches/gh/extensions
         - /workspaces/.shared/caches/browsers
+        - /workspaces/.shared/caches/t3-tools
         - /workspaces/.shared/caches/go-pkg
-        - /workspaces/.shared/caches/cargo
-        - /workspaces/.shared/mnemonic-vault
+        - /workspaces/.shared/caches/cargo/registry
+        - /workspaces/.shared/caches/cargo/git
+        - "/workspaces/.shared/mnemonic-vaults/{{ menagerie_workspace_org }}"
 
     - name: Create the shared CA directory
       ansible.builtin.file:
@@ -99,11 +101,14 @@
           - git
           - init
           - --initial-branch=main
-          - /workspaces/.shared/mnemonic-vault
-        creates: /workspaces/.shared/mnemonic-vault/.git/HEAD
+          - "/workspaces/.shared/mnemonic-vaults/{{ menagerie_workspace_org }}"
+        creates: "/workspaces/.shared/mnemonic-vaults/{{ menagerie_workspace_org }}/.git/HEAD"
       environment:
         GIT_CONFIG_GLOBAL: /dev/null
       when: not ansible_check_mode
+
+    - name: Prepare the workspace browser sandbox profile
+      ansible.builtin.import_tasks: browser-seccomp.yml
 
     - name: Check whether Wyrwood already manages the consumer directory
       ansible.builtin.stat:

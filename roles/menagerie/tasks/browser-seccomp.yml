@@ -1,0 +1,59 @@
+---
+- name: Create the shared seccomp directory
+  ansible.builtin.file:
+    path: /workspaces/.shared/seccomp
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Read the installed Docker Engine version
+  ansible.builtin.command:
+    argv: [docker, version, --format, !unsafe "{{.Server.Version}}"]
+  register: menagerie_browser_docker_version
+  changed_when: false
+  check_mode: false
+
+- name: Check for an installed browser seccomp profile
+  ansible.builtin.stat:
+    path: /workspaces/.shared/seccomp/browser-sandbox.json
+  register: menagerie_browser_profile_file
+
+- name: Read the installed browser seccomp profile
+  ansible.builtin.slurp:
+    src: /workspaces/.shared/seccomp/browser-sandbox.json
+  register: menagerie_browser_profile_current
+  when: menagerie_browser_profile_file.stat.exists
+
+- name: Refresh the browser seccomp profile for this Docker Engine version
+  when:
+    - not ansible_check_mode
+    - >-
+      ('browser-sandbox (Docker ' ~ menagerie_browser_docker_version.stdout ~ ',')
+      not in (menagerie_browser_profile_current.content | default('') | b64decode)
+  block:
+    - name: Install the Workspace template's seccomp generator
+      ansible.builtin.get_url:
+        url: https://raw.githubusercontent.com/wyrd-company/workspace-template/434c39a3089190938b26b84932410a2242217edd/scripts/browser-sandbox-seccomp.py
+        checksum: sha256:9bd170c0cc15aad54cdbf60b52c53d1c09216360a9a04ee708088bd4cb759967
+        dest: "{{ menagerie_dir }}/browser-sandbox-seccomp.py"
+        owner: root
+        group: root
+        mode: "0644"
+
+    - name: Generate the browser seccomp profile
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/python3
+          - "{{ menagerie_dir }}/browser-sandbox-seccomp.py"
+          - "{{ menagerie_browser_docker_version.stdout }}"
+      register: menagerie_browser_profile_generated
+      changed_when: false
+
+    - name: Install the browser seccomp profile
+      ansible.builtin.copy:
+        content: "{{ menagerie_browser_profile_generated.stdout | from_json | to_nice_json }}\n"
+        dest: /workspaces/.shared/seccomp/browser-sandbox.json
+        owner: root
+        group: root
+        mode: "0644"
