@@ -143,6 +143,10 @@ policy (answer `devcontainer`).
 
 When the Menagerie image changes, Apply stops a running Menagerie container, verifies a cold archive of its data volume, and starts the old container again. It uploads the archive to Backblaze B2 and compares a downloaded copy before writing the new Compose file. Apply aborts the upgrade on that host if the backup or B2 check fails. Apply logs the verified B2 object and version, then removes the local archive staged under `/var/backups/menagerie`. It keeps a staged archive if the B2 upload or verification fails. An unchanged image and a new installation without a data volume skip the backup.
 
+Before merging the Menagerie 0.6.3 upgrade, save a private copy of `/opt/docker/menagerie/compose.yml` and `/opt/docker/menagerie/config/config.yml` from each host and confirm that the expected workspaces are visible at `/workspaces`. Apply backs up the data volume separately.
+
+On first start, 0.6.3 splits `state/menagerie.db` into controller and agent databases and saves the original as `state/menagerie.db.before-split`. Check the startup log for workspace root warnings before running jobs. If the root is unrecognized, follow [Menagerie's workspace root checks](https://github.com/wyrd-company/menagerie/blob/0.6.3/docs/user/troubleshooting.md#the-workspace-root-is-not-the-one-it-was). Returning to 0.6.2 requires restoring its database and configuration while Menagerie is stopped. Follow the [0.6.2 rollback procedure](https://github.com/wyrd-company/menagerie/blob/0.6.3/docs/user/install.md#return-to-062).
+
 Menagerie 0.6.0 refuses the legacy `templates:` key. Ansible writes a configuration without it, and 0.5.4 already imported the registrations into the database. Once Toha 0.6.0 writes line 2 of a workspace's `.toha.json`, Menagerie 0.5.x can no longer read that workspace's applied template record. Workspace files live outside the Docker volume, so a rollback also needs a compatible copy of any affected record.
 
 Backup repositories are also registered in Menagerie's interface (**Backups**) and kept in its data volume, from 0.5.1.
