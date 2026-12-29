@@ -1,0 +1,293 @@
+---
+- name: Install controller backup tools
+  ansible.builtin.apt:
+    name:
+      - curl
+      - rclone
+      - sqlite3
+    install_recommends: false
+    state: present
+
+- name: Create the controller deployment directories
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: directory
+    owner: root
+    group: "{{ item.group }}"
+    mode: "{{ item.mode }}"
+  loop:
+    - { path: "{{ menagerie_controller_dir }}", group: root, mode: "0755" }
+    - { path: "{{ menagerie_controller_dir }}/config", group: "{{ menagerie_controller_uid }}", mode: "0750" }
+    - { path: "{{ menagerie_controller_dir }}/backup", group: root, mode: "0700" }
+    - { path: "{{ menagerie_controller_age_dir }}", group: root, mode: "0700" }
+
+- name: Install the checksum-pinned age release
+  block:
+    - name: Download the Linux amd64 age archive
+      ansible.builtin.get_url:
+        url: "https://github.com/FiloSottile/age/releases/download/v{{ menagerie_controller_age_version }}/age-v{{ menagerie_controller_age_version }}-linux-amd64.tar.gz"
+        dest: "{{ menagerie_controller_age_dir }}/release.tar.gz"
+        checksum: "sha256:{{ menagerie_controller_age_amd64_sha256 }}"
+        owner: root
+        group: root
+        mode: "0600"
+
+    - name: Extract only the age executable
+      ansible.builtin.unarchive:
+        src: "{{ menagerie_controller_age_dir }}/release.tar.gz"
+        dest: "{{ menagerie_controller_age_dir }}"
+        include:
+          - age/age
+        extra_opts:
+          - --strip-components=1
+        remote_src: true
+        owner: root
+        group: root
+
+    - name: Verify the installed age version
+      ansible.builtin.command:
+        argv:
+          - "{{ menagerie_controller_age_dir }}/age"
+          - --version
+      register: menagerie_controller_age_installed
+      changed_when: false
+      failed_when: menagerie_controller_age_installed.rc != 0 or
+        menagerie_controller_age_installed.stdout | trim != 'v' ~ menagerie_controller_age_version
+
+- name: Write the controller configuration
+  ansible.builtin.template:
+    src: config.yml.j2
+    dest: "{{ menagerie_controller_dir }}/config/config.yml"
+    owner: root
+    group: "{{ menagerie_controller_uid }}"
+    mode: "0640"
+  no_log: true
+  diff: false
+
+- name: Write the controller Compose file
+  ansible.builtin.template:
+    src: compose.yml.j2
+    dest: "{{ menagerie_controller_dir }}/compose.yml"
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Validate and install the controller firewall rules
+  ansible.builtin.template:
+    src: menagerie-controller.nft.j2
+    dest: "{{ menagerie_controller_dir }}/menagerie-controller.nft"
+    owner: root
+    group: root
+    mode: "0600"
+    validate: /usr/sbin/nft --check --file %s
+
+- name: Reconcile the running controller firewall with the validated rules
+  ansible.builtin.command:
+    argv:
+      - /usr/sbin/nft
+      - --file
+      - "{{ menagerie_controller_dir }}/menagerie-controller.nft"
+  changed_when: false
+
+- name: Install the online backup script
+  ansible.builtin.copy:
+    src: backup-online.sh
+    dest: "{{ menagerie_controller_dir }}/backup/backup-online.sh"
+    owner: root
+    group: root
+    mode: "0700"
+
+- name: Install root-only credentials for the backup units
+  ansible.builtin.copy:
+    content: "{{ item.content }}"
+    dest: "{{ menagerie_controller_dir }}/backup/{{ item.name }}"
+    owner: root
+    group: root
+    mode: "0600"
+  loop:
+    - name: b2.conf
+      content: |
+        [b2]
+        type = b2
+        account = {{ menagerie_controller_backup.key_id }}
+        key = {{ menagerie_controller_backup.application_key }}
+    - name: ntfy-header
+      content: |
+        Authorization: Bearer {{ menagerie_controller_alert.token }}
+  no_log: true
+  diff: false
+
+- name: Install the controller service unit
+  ansible.builtin.template:
+    src: menagerie-controller.service.j2
+    dest: /etc/systemd/system/menagerie-controller.service
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Install the controller backup units
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "/etc/systemd/system/{{ item }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - menagerie-controller-backup.service
+    - menagerie-controller-backup.timer
+    - menagerie-controller-backup-alert.service
+  register: menagerie_controller_backup_units
+
+- name: Enable the daily controller backup timer
+  ansible.builtin.systemd_service:
+    name: menagerie-controller-backup.timer
+    daemon_reload: true
+    enabled: true
+    state: "{{ 'restarted' if menagerie_controller_backup_units is changed else 'started' }}"
+
+- name: Prefetch the controller and HTTP proxy images before a restart
+  community.docker.docker_compose_v2_pull:
+    project_src: "{{ menagerie_controller_dir }}"
+    policy: missing
+
+- name: Read the desired Compose service hashes
+  ansible.builtin.command:
+    argv:
+      - /usr/bin/docker
+      - compose
+      - config
+      - --hash=*
+    chdir: "{{ menagerie_controller_dir }}"
+  register: menagerie_controller_desired_hashes
+  changed_when: false
+
+- name: Read the deployed Compose service hashes
+  ansible.builtin.command:
+    argv:
+      - /usr/bin/docker
+      - inspect
+      - --type
+      - container
+      - --format
+      - '{% raw %}{{ index .Config.Labels "com.docker.compose.service" }} {{ index .Config.Labels "com.docker.compose.config-hash" }}{% endraw %}'
+      - menagerie-controller
+      - menagerie-controller-http
+  register: menagerie_controller_deployed_hashes
+  changed_when: false
+  failed_when: >-
+    menagerie_controller_deployed_hashes.rc != 0 and
+    'No such' not in menagerie_controller_deployed_hashes.stderr
+
+- name: Start the controller Compose project
+  ansible.builtin.systemd_service:
+    name: menagerie-controller.service
+    enabled: true
+    state: >-
+      {{ 'restarted' if (menagerie_controller_desired_hashes.stdout_lines | sort
+                         != menagerie_controller_deployed_hashes.stdout_lines | sort) else 'started' }}
+
+- name: Check that an unlisted LAN host cannot open the published port
+  ansible.builtin.wait_for:
+    host: "{{ hostvars[inventory_hostname].menagerie_controller_bind_address }}"
+    port: 8022
+    state: stopped
+    connect_timeout: 2
+    timeout: 8
+  delegate_to: "{{ menagerie_controller_denied_probe_host }}"
+  become: false
+  when: menagerie_controller_accept_agents | bool
+
+- name: Check that each listed workspace host receives the SSH banner
+  ansible.builtin.wait_for:
+    host: "{{ hostvars[inventory_hostname].menagerie_controller_bind_address }}"
+    port: 8022
+    search_regex: '^SSH-2[.]0-'
+    timeout: 12
+  loop: "{{ menagerie_controller_agent_hosts | list }}"
+  delegate_to: "{{ item }}"
+  become: false
+  when: menagerie_controller_accept_agents | bool
+
+- name: Wait for the controller container before backing it up
+  ansible.builtin.command:
+    argv:
+      - /usr/bin/docker
+      - inspect
+      - --format
+      - "{% raw %}{{.State.Health.Status}}{% endraw %}"
+      - menagerie-controller
+  register: menagerie_controller_container
+  changed_when: false
+  until: menagerie_controller_container.rc == 0 and menagerie_controller_container.stdout == 'healthy'
+  retries: 18
+  delay: 5
+
+- name: Run the first controller backup before handing off
+  ansible.builtin.command:
+    cmd: systemctl start menagerie-controller-backup.service
+    creates: "{{ menagerie_controller_dir }}/backup/last-verified"
+
+- name: Wait for the controller through Caddy
+  ansible.builtin.uri:
+    url: "https://{{ menagerie_controller_name }}/healthz"
+    use_proxy: false
+    timeout: 5
+  register: menagerie_controller_health
+  until: menagerie_controller_health.status == 200
+  retries: 12
+  delay: 5
+
+- name: Check that controller sign-in redirects to Pocket ID with the configured callback
+  block:
+    - name: Read the controller sign-in redirect
+      ansible.builtin.uri:
+        url: "https://{{ menagerie_controller_name }}/auth/login"
+        use_proxy: false
+        follow_redirects: none
+        timeout: 10
+      register: menagerie_controller_login
+      failed_when: false
+      no_log: true
+
+    - name: Verify the Pocket ID origin, callback and PKCE challenge method
+      ansible.builtin.assert:
+        that:
+          - menagerie_controller_login.status == 302
+          - menagerie_controller_login.location | urlsplit('scheme') == menagerie_controller_oidc_issuer | urlsplit('scheme')
+          - menagerie_controller_login.location | urlsplit('netloc') == menagerie_controller_oidc_issuer | urlsplit('netloc')
+          - menagerie_controller_callback_query in menagerie_controller_login_query
+          - "'code_challenge_method=S256' in menagerie_controller_login_query"
+        fail_msg: Check the controller's Pocket ID issuer and allowed callback for this public PKCE client.
+        quiet: true
+      vars:
+        menagerie_controller_callback_query: "{{ {'redirect_uri': 'https://' ~ menagerie_controller_name ~ '/auth/callback'} | urlencode }}"
+        menagerie_controller_login_query: "{{ menagerie_controller_login.location | urlsplit('query') | split('&') }}"
+
+- name: Verify the controller backup notification endpoint on initial activation
+  block:
+    - name: Check whether the test alert was accepted
+      ansible.builtin.stat:
+        path: "{{ menagerie_controller_dir }}/backup/test-alert-accepted"
+      register: menagerie_controller_test_alert
+
+    - name: Deliver and record the initial test alert
+      when: not menagerie_controller_test_alert.stat.exists
+      block:
+        - name: Send one labeled test alert to homelab
+          ansible.builtin.uri:
+            url: "{{ menagerie_controller_backup_alert_url }}"
+            method: POST
+            headers:
+              Authorization: "Bearer {{ menagerie_controller_alert.token }}"
+              Title: Menagerie controller backup test
+            follow_redirects: none
+            body: "Menagerie verified its first off-host controller backup on {{ inventory_hostname }}."
+          no_log: true
+
+        - name: Record that ntfy accepted the test alert
+          ansible.builtin.file:
+            path: "{{ menagerie_controller_dir }}/backup/test-alert-accepted"
+            state: touch
+            owner: root
+            group: root
+            mode: "0600"

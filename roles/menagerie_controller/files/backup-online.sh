@@ -53,4 +53,5 @@ if ! cmp -s -- "$archive" "$staging/download.age"; then
     exit 1
 fi
 checksum=$(sha256sum < "$archive")
-printf 'Verified encrypted Menagerie backup %s sha256=%s\n' "$object" "${checksum%% *}"
+size=$(stat -c %s -- "$archive")
+printf 'Verified encrypted Menagerie backup %s sha256=%s bytes=%s\n' "$object" "${checksum%% *}" "$size"

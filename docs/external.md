@@ -434,6 +434,16 @@ The private Menagerie bucket uses **Keep only the last version**. Each host writ
 
 The standalone Menagerie controller uses a dedicated private bucket for encrypted daily archives under `controller/`. Hide objects after 30 days and delete hidden versions after one day. Keep the recovery identity off the controller. [Controller backup prerequisites](menagerie-controller.md#back-up-the-controller)
 
+## Menagerie controller LAN addresses
+
+Reserve `192.168.0.45` for `wtr-pro` and the following addresses for workspace hosts in the LAN DHCP configuration. Apply uses the addresses to restrict access to TCP 8022. Update the reservations and host inventory together if an address changes.
+
+| Workspace host | Reserved address |
+| --- | --- |
+| `gtr6` | `192.168.0.75` |
+| `tinomen-dev` | `192.168.0.214` |
+| `1-rk1` through `4-rk1` | `192.168.0.71` through `192.168.0.74` in order |
+
 ## GitHub
 
 - Organization `wyrd-company`: a webhook to `https://hooks.wyrd.team/github/wyrd-company`, JSON, signed with
@@ -452,6 +462,8 @@ The standalone Menagerie controller uses a dedicated private bucket for encrypte
 `pocketid.internal`, role `identity`. OIDC clients for OpenBao, Wyrwood, Xolotl, Menagerie, Arcane, Grafana, Kynes and Kiroshi; their
 client IDs are installation identifiers, in OpenBao. Groups the services check: `ssh_users` (SSH certificates),
 `xolotl_admins` (Xolotl's admin UI), `grafana_admins` and `grafana_editors` (Grafana's Admin and Editor roles).
+
+The Menagerie controller uses a public PKCE client that allows `https://menagerie-controller.internal/auth/callback`. It can share the existing Menagerie client. Keep the existing callbacks through the standalone rollback windows. [Controller sign-in prerequisites](menagerie-controller.md#prepare-the-controller)
 
 For the standalone Menagerie controller, configure a public PKCE client with the bootstrap callback `https://menagerie-controller.internal/auth/callback` before activation. [Controller identity setup](menagerie-controller.md#prepare-the-controller)
 

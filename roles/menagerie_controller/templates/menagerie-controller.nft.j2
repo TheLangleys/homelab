@@ -3,8 +3,8 @@ destroy table inet menagerie_controller
 table inet menagerie_controller {
     set workspace_hosts {
         type ipv4_addr
-{% if menagerie_controller_agent_sources %}
-        elements = { {{ menagerie_controller_agent_sources | join(', ') }} }
+{% if menagerie_controller_agent_hosts %}
+        elements = { {{ menagerie_controller_agent_hosts.values() | join(', ') }} }
 {% endif %}
     }
 

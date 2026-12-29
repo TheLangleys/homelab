@@ -16,10 +16,7 @@ services:
     labels:
       # Menagerie loads its configuration at startup.
       foo.wyrd.menagerie-controller-config: "{{ lookup('ansible.builtin.template', 'config.yml.j2') | hash('sha256') }}"
-      caddy: {{ menagerie_controller_name }}
-      caddy.import: openbao_tls
-      caddy.reverse_proxy: "{{ '{{' }}upstreams 8080{{ '}}' }}"
-      caddy.reverse_proxy.health_uri: /healthz
+      foo.wyrd.menagerie-controller-unit: "{{ lookup('ansible.builtin.template', 'menagerie-controller.service.j2') | hash('sha256') }}"
     volumes:
       - type: bind
         source: ./config
@@ -33,10 +30,35 @@ services:
         bind: { create_host_path: false }
       - menagerie-data:/var/lib/menagerie
     networks:
-      homelab: {}
       agents:
         ipv4_address: {{ menagerie_controller_agent_address }}
-        gw_priority: 1
+
+  http:
+    image: {{ menagerie_controller_http_proxy_image }}
+    container_name: menagerie-controller-http
+    restart: "no"
+    user: "65534:65534"
+    cap_drop: [ALL]
+    sysctls:
+      net.ipv4.ip_forward: "0"
+      net.ipv6.conf.all.forwarding: "0"
+    labels:
+      foo.wyrd.menagerie-controller-proxy-config: "{{ lookup('ansible.builtin.template', 'http-proxy.cfg.j2') | hash('sha256') }}"
+      caddy: {{ menagerie_controller_name }}
+      caddy.import: openbao_tls
+      caddy.reverse_proxy: "{{ '{{' }}upstreams 8080{{ '}}' }}"
+      caddy.reverse_proxy.health_uri: /healthz
+    configs:
+      - source: http_proxy
+        target: /usr/local/etc/haproxy/haproxy.cfg
+    networks:
+      homelab: {}
+      agents: {}
+
+configs:
+  http_proxy:
+    content: |
+      {{ lookup('ansible.builtin.template', 'http-proxy.cfg.j2') | trim | indent(6) }}
 
 networks:
   homelab:

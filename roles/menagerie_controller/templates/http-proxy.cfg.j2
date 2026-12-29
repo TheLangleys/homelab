@@ -1,0 +1,12 @@
+defaults
+    mode tcp
+    timeout connect 5s
+    timeout client 1h
+    timeout server 1h
+
+frontend web
+    bind :8080
+    default_backend controller
+
+backend controller
+    server controller {{ menagerie_controller_agent_address }}:8080

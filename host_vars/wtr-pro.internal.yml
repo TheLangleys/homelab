@@ -8,13 +8,14 @@ menagerie_controller_bind_address: 192.168.0.45
 menagerie_controller_lan_interface: eno1
 menagerie_controller_agent_subnet: 172.29.246.0/29
 menagerie_controller_agent_address: 172.29.246.2
-menagerie_controller_agent_sources:
-  - 192.168.0.75
-  - 192.168.0.214
-  - 192.168.0.71
-  - 192.168.0.72
-  - 192.168.0.73
-  - 192.168.0.74
+menagerie_controller_agent_hosts:
+  gtr6.internal: 192.168.0.75
+  tinomen-dev.internal: 192.168.0.214
+  1-rk1.internal: 192.168.0.71
+  2-rk1.internal: 192.168.0.72
+  3-rk1.internal: 192.168.0.73
+  4-rk1.internal: 192.168.0.74
+menagerie_controller_denied_probe_host: ser6-p.internal
 menagerie_controller_backup_recipient_sha256: 3e4ad59b931b95cd262d700e05a1036065b2ab76c716d2bd40e31f6b5f75e9d2
 
 accounts_services:

@@ -1,9 +1,0 @@
-# Managed by Ansible (homelab repo, role menagerie_controller).
-[Unit]
-Description=Filter published Menagerie controller agent traffic
-
-[Service]
-Type=oneshot
-RemainAfterExit=yes
-ExecStart=/usr/sbin/nft --file {{ menagerie_controller_dir }}/menagerie-controller.nft
-ExecReload=/usr/sbin/nft --file {{ menagerie_controller_dir }}/menagerie-controller.nft

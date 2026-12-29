@@ -3,13 +3,13 @@
 Description=Menagerie controller
 BindsTo=docker.service
 PartOf=docker.service
-Requires=menagerie-controller-firewall.service
-After=docker.service menagerie-controller-firewall.service
+After=docker.service
 
 [Service]
 Type=exec
 WorkingDirectory={{ menagerie_controller_dir }}
-ExecStart=/usr/bin/docker compose up --abort-on-container-exit
+ExecStartPre=/usr/sbin/nft --file {{ menagerie_controller_dir }}/menagerie-controller.nft
+ExecStart=/usr/bin/docker compose up --force-recreate --abort-on-container-exit
 ExecStop=/usr/bin/docker compose stop --timeout 20
 Restart=always
 RestartSec=15s
