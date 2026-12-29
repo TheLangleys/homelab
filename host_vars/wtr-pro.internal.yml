@@ -5,6 +5,7 @@
 
 menagerie_controller_enabled: false
 menagerie_controller_bind_address: 192.168.0.45
+menagerie_controller_backup_recipient_sha256: 3e4ad59b931b95cd262d700e05a1036065b2ab76c716d2bd40e31f6b5f75e9d2
 
 accounts_services:
   - name: services

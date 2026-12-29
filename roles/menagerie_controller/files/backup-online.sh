@@ -6,6 +6,7 @@ volume=$1
 deployment=$2
 bucket=$3
 recipient=$4
+age_binary=$5
 
 mount=$(docker volume inspect --format '{{if eq .Driver "local"}}{{.Mountpoint}}{{end}}' "$volume")
 test -n "$mount"
@@ -41,7 +42,7 @@ cp -p -- "$deployment/config/config.yml" "$staging/snapshot/config/config.yml"
 
 archive="$staging/menagerie.tar.gz.age"
 tar -C "$staging/snapshot" -czf - state config compose.yml |
-    age --recipient "$recipient" --output "$archive"
+    "$age_binary" --recipient "$recipient" --output "$archive"
 
 object="b2:$bucket/controller/$(date -u +%Y-%m-%dT%H%M%SZ).tar.gz.age"
 config="${CREDENTIALS_DIRECTORY:?}/b2.conf"
@@ -51,4 +52,5 @@ if ! cmp -s -- "$archive" "$staging/download.age"; then
     echo "The encrypted Menagerie backup downloaded from B2 differs from the upload" >&2
     exit 1
 fi
-printf 'Verified encrypted Menagerie backup %s\n' "$object"
+checksum=$(sha256sum < "$archive")
+printf 'Verified encrypted Menagerie backup %s sha256=%s\n' "$object" "${checksum%% *}"

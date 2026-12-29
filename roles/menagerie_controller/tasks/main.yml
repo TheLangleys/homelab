@@ -13,22 +13,23 @@
   ansible.builtin.assert:
     that:
       - menagerie_controller_bind_address in ansible_facts.all_ipv4_addresses
+      - ansible_facts.architecture == 'x86_64'
       - menagerie_controller_settings.oidc_client_id | default('', true) | length > 0
       - menagerie_controller_backup.bucket | default('') is match('^[A-Za-z0-9-]{6,50}$')
       - menagerie_controller_backup.key_id | default('') is match('^[A-Za-z0-9]+$')
       - menagerie_controller_backup.application_key | default('') is match('^[A-Za-z0-9/+]+={0,2}$')
-      - menagerie_controller_backup.age_recipient | default('') is match('^age1[a-z0-9]{58}$')
+      - menagerie_controller_backup.age_recipient | default('') is match('^age1pq1[023456789acdefghjklmnpqrstuvwxyz]{1952}$')
+      - menagerie_controller_backup.age_recipient | default('') | hash('sha256') == menagerie_controller_backup_recipient_sha256
       - menagerie_controller_alert.token | default('') is match('^[A-Za-z0-9_-]+$')
     fail_msg: >-
-      Check the local bind address, oidc_client_id in {{ menagerie_controller_secret_path }},
+      Check the host architecture and bind address, oidc_client_id in {{ menagerie_controller_secret_path }},
       bucket, key_id, application_key and age_recipient in {{ menagerie_controller_backup_secret_path }},
-      and the token in homelab/ntfy/homelab.
+      the approved recipient checksum in inventory, and the token in homelab/ntfy/homelab.
     quiet: true
 
 - name: Install controller backup tools
   ansible.builtin.apt:
     name:
-      - age
       - curl
       - rclone
       - sqlite3
@@ -46,7 +47,42 @@
     - { path: "{{ menagerie_controller_dir }}", group: root, mode: "0755" }
     - { path: "{{ menagerie_controller_dir }}/config", group: "{{ menagerie_controller_uid }}", mode: "0750" }
     - { path: "{{ menagerie_controller_dir }}/backup", group: root, mode: "0700" }
+    - { path: "{{ menagerie_controller_age_dir }}", group: root, mode: "0700" }
   register: menagerie_controller_dirs
+
+- name: Install the checksum-pinned age release
+  when: not ansible_check_mode
+  block:
+    - name: Download the Linux amd64 age archive
+      ansible.builtin.get_url:
+        url: "https://github.com/FiloSottile/age/releases/download/v{{ menagerie_controller_age_version }}/age-v{{ menagerie_controller_age_version }}-linux-amd64.tar.gz"
+        dest: "{{ menagerie_controller_age_dir }}/release.tar.gz"
+        checksum: "sha256:{{ menagerie_controller_age_amd64_sha256 }}"
+        owner: root
+        group: root
+        mode: "0600"
+
+    - name: Extract only the age executable
+      ansible.builtin.unarchive:
+        src: "{{ menagerie_controller_age_dir }}/release.tar.gz"
+        dest: "{{ menagerie_controller_age_dir }}"
+        include:
+          - age/age
+        extra_opts:
+          - --strip-components=1
+        remote_src: true
+        owner: root
+        group: root
+
+    - name: Verify the installed age version
+      ansible.builtin.command:
+        argv:
+          - "{{ menagerie_controller_age_dir }}/age"
+          - --version
+      register: menagerie_controller_age_installed
+      changed_when: false
+      failed_when: menagerie_controller_age_installed.rc != 0 or
+        menagerie_controller_age_installed.stdout | trim != 'v' ~ menagerie_controller_age_version
 
 - name: Write the controller configuration
   ansible.builtin.template:

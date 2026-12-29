@@ -8,5 +8,8 @@ menagerie_controller_oidc_issuer: https://pocketid.internal
 menagerie_controller_accept_agents: true
 menagerie_controller_secret_path: homelab/menagerie/controller
 menagerie_controller_backup_secret_path: homelab/b2/menagerie-controller
+menagerie_controller_age_version: "1.4.0"
+menagerie_controller_age_amd64_sha256: 63d2f666efd5456eff86c956449ecb322f2b6eb6c5a5af4714ebb318650867cd
+menagerie_controller_age_dir: "{{ menagerie_controller_dir }}/backup/age-v{{ menagerie_controller_age_version }}"
 menagerie_controller_backup_at: "*-*-* 05:00"
 menagerie_controller_backup_alert_url: "{{ ntfy_base_url }}/homelab"
