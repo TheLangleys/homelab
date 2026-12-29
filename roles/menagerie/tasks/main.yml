@@ -41,7 +41,7 @@
     not menagerie_container.exists or
     menagerie_container.container.Config.Image != 'ghcr.io/wyrd-company/menagerie:' ~ menagerie_version
 
-- name: Back up existing Menagerie data before writing the new Compose file
+- name: Back up Menagerie configuration and data before changing the image
   ansible.builtin.include_tasks: backup.yml
   when:
     - not ansible_check_mode

@@ -24,11 +24,10 @@
   register: menagerie_b2_account
   no_log: true
 
-- name: Back up the Menagerie volume and verify the copy in Backblaze
+- name: Back up Menagerie and verify the copies in Backblaze
   vars:
     menagerie_b2_storage: "{{ menagerie_b2_account.json.apiInfo.storageApi }}"
     menagerie_b2_buckets: "{{ menagerie_b2_storage.allowed.buckets | default([], true) }}"
-    menagerie_b2_object: "{{ inventory_hostname }}/latest.tar.gz"
   block:
     - name: Require a backup key scoped to a single bucket with read and write access
       ansible.builtin.assert:
@@ -38,15 +37,6 @@
           - "'writeFiles' in menagerie_b2_storage.allowed.capabilities"
         quiet: true
 
-    - name: Request a Backblaze upload URL for the backup bucket
-      ansible.builtin.uri:
-        url: "{{ menagerie_b2_storage.apiUrl }}/b2api/v4/b2_get_upload_url?bucketId={{ menagerie_b2_buckets[0].id | urlencode }}"
-        headers:
-          Authorization: "{{ menagerie_b2_account.json.authorizationToken }}"
-        follow_redirects: none
-      register: menagerie_b2_upload
-      no_log: true
-
     - name: Create a private Menagerie backup staging directory
       ansible.builtin.file:
         path: "{{ menagerie_backup_dir }}"
@@ -54,6 +44,35 @@
         owner: root
         group: root
         mode: "0700"
+
+    - name: Find the existing Menagerie configuration files
+      ansible.builtin.stat:
+        path: "{{ menagerie_dir }}/{{ item }}"
+        get_checksum: false
+        get_mime: false
+      loop:
+        - compose.yml
+        - config/config.yml
+      register: menagerie_config_files
+
+    - name: Create and verify the Menagerie configuration archive
+      ansible.builtin.script:
+        cmd: >-
+          backup-config.sh
+          {{ menagerie_backup_dir | quote }}
+          {{ menagerie_dir | quote }}
+          {{ menagerie_config_paths | map('quote') | join(' ') }}
+      vars:
+        menagerie_config_paths: "{{ menagerie_config_files.results | selectattr('stat.exists') | map(attribute='item') | list }}"
+      when: menagerie_config_paths | length > 0
+      register: menagerie_config_backup
+
+    - name: Upload and verify the Menagerie configuration archive in Backblaze
+      ansible.builtin.include_tasks: backup-upload.yml
+      vars:
+        menagerie_archive_path: "{{ menagerie_config_backup.stdout | trim }}"
+        menagerie_b2_object: "{{ inventory_hostname }}/latest-config.tar.gz"
+      when: menagerie_config_backup is not skipped
 
     - name: Verify a cold backup of the Menagerie volume
       ansible.builtin.script:
@@ -67,75 +86,8 @@
               else '') | quote }}
       register: menagerie_backup
 
-    - name: Read the local archive checksum
-      ansible.builtin.stat:
-        path: "{{ menagerie_backup.stdout | trim }}"
-        checksum_algorithm: sha1
-      register: menagerie_backup_stat
-
-    # B2 validates the supplied checksum before accepting a new version of the object.
-    - name: Upload the checked archive to Backblaze
-      ansible.builtin.uri:
-        url: "{{ menagerie_b2_upload.json.uploadUrl }}"
-        method: POST
-        src: "{{ menagerie_backup.stdout | trim }}"
-        remote_src: true
-        headers:
-          Authorization: "{{ menagerie_b2_upload.json.authorizationToken }}"
-          Content-Type: application/gzip
-          X-Bz-File-Name: "{{ menagerie_b2_object | urlencode }}"
-          X-Bz-Content-Sha1: "{{ menagerie_backup_stat.stat.checksum }}"
-        follow_redirects: none
-        timeout: 120
-      register: menagerie_b2_file
-      no_log: true
-
-    - name: Download and check the exact version returned by Backblaze
-      block:
-        - name: Allocate a private backup verification file
-          ansible.builtin.tempfile:
-            state: file
-            path: "{{ menagerie_backup_dir }}"
-            suffix: .b2-check
-          register: menagerie_b2_check_file
-
-        - name: Download the newly uploaded archive from Backblaze
-          ansible.builtin.uri:
-            url: "{{ menagerie_b2_storage.downloadUrl }}/b2api/v4/b2_download_file_by_id?fileId={{ menagerie_b2_file.json.fileId | urlencode }}"
-            headers:
-              Authorization: "{{ menagerie_b2_account.json.authorizationToken }}"
-            dest: "{{ menagerie_b2_check_file.path }}"
-            mode: "0600"
-            decompress: false
-            force: true
-            follow_redirects: none
-            timeout: 120
-          no_log: true
-
-        - name: Read the downloaded archive checksum
-          ansible.builtin.stat:
-            path: "{{ menagerie_b2_check_file.path }}"
-            checksum_algorithm: sha1
-          register: menagerie_b2_check_stat
-
-        - name: Require the downloaded copy to match the local archive
-          ansible.builtin.assert:
-            that:
-              - menagerie_b2_check_stat.stat.checksum == menagerie_backup_stat.stat.checksum
-            fail_msg: The downloaded B2 copy does not match the local Menagerie archive.
-            quiet: true
-      always:
-        - name: Remove the backup verification file
-          ansible.builtin.file:
-            path: "{{ menagerie_b2_check_file.path }}"
-            state: absent
-          when: menagerie_b2_check_file.path is defined
-
-    - name: Report the verified Menagerie backup
-      ansible.builtin.debug:
-        msg: "Verified B2 backup {{ menagerie_b2_buckets[0].name }}/{{ menagerie_b2_object }} (version {{ menagerie_b2_file.json.fileId }})"
-
-    - name: Remove the locally staged archive after verifying the B2 copy
-      ansible.builtin.file:
-        path: "{{ menagerie_backup.stdout | trim }}"
-        state: absent
+    - name: Upload and verify the Menagerie volume archive in Backblaze
+      ansible.builtin.include_tasks: backup-upload.yml
+      vars:
+        menagerie_archive_path: "{{ menagerie_backup.stdout | trim }}"
+        menagerie_b2_object: "{{ inventory_hostname }}/latest.tar.gz"
