@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 # Managed by Ansible (homelab repo, role nats).
-# Creates the JetStream streams and consumers in account APP, and edits a stream whose settings differ. Prints one
-# line per change. --check: only print what would change.
+# Reconciles JetStream streams, consumers and KV buckets in account APP. Prints one line per change.
+# --check: only print what would change.
 import json, subprocess, sys
 
 STREAMS = {{ nats_streams | to_json }}
 CONSUMERS = {{ nats_consumers | to_json }}
+KV_BUCKETS = {{ nats_kv_buckets | to_json }}
 CHECK = "--check" in sys.argv[1:]
 
 def nats(*args):
@@ -61,3 +62,19 @@ for c in CONSUMERS:
         run("consumer", "add", c["stream"], c["name"], "--pull", "--deliver", "all", "--ack", "explicit",
             "--wait", "30s", "--max-deliver=-1", "--defaults")
         print(f"created consumer {c['stream']}/{c['name']}")
+
+existing_buckets = names("kv") if KV_BUCKETS else []
+for name, bucket in KV_BUCKETS.items():
+    history = bucket["history"]
+    flags = ["--history", str(history), "--ttl", "0s"]
+    if name not in existing_buckets:
+        run("kv", "add", name, *flags, "--storage", "file")
+        print(f"created KV bucket {name}")
+        continue
+
+    config = info("stream", f"KV_{name}")
+    if config["storage"] != "file":
+        sys.exit(f"KV bucket {name} must use file storage; JetStream cannot change storage in place")
+    if config["max_msgs_per_subject"] != history or config["max_age"] != 0:
+        run("kv", "edit", name, *flags)
+        print(f"edited KV bucket {name}")

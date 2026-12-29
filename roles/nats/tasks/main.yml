@@ -9,7 +9,7 @@
 - name: Read user admin's credentials from OpenBao
   ansible.builtin.set_fact:
     nats_admin_creds: "{{ lookup('community.hashi_vault.vault_kv2_get', 'homelab/nats/admin', engine_mount_point='kv').secret.creds }}"
-  when: nats_streams | length > 0 or nats_consumers | length > 0
+  when: nats_streams | length > 0 or nats_consumers | length > 0 or nats_kv_buckets | length > 0
   delegate_to: localhost
   become: false
   no_log: true
@@ -87,7 +87,7 @@
   # A preview has only pretended to create the project directory on a first run.
   when: not (ansible_check_mode and nats_dirs is changed)
 
-# For the stream and consumer script, which runs the NATS CLI as admin.
+# For the JetStream script, which runs the NATS CLI as admin.
 - name: Write user admin's credentials
   ansible.builtin.copy:
     content: "{{ nats_admin_creds }}"
@@ -104,7 +104,7 @@
     path: "{{ nats_dir }}/admin.nk"
     state: absent
 
-- name: Write the stream and consumer script
+- name: Write the JetStream script
   ansible.builtin.template:
     src: jetstream.py.j2
     dest: "{{ nats_dir }}/jetstream"
@@ -118,12 +118,12 @@
   ansible.builtin.meta: flush_handlers
 
 # A preview runs it with --check, which only reports.
-- name: Create and update the streams and consumers
+- name: Configure streams, consumers and KV buckets
   ansible.builtin.command: "{{ nats_dir }}/jetstream{{ ' --check' if ansible_check_mode else '' }}"
   register: nats_jetstream
   changed_when: nats_jetstream.stdout | length > 0
   check_mode: false
   when:
-    - nats_streams | length > 0 or nats_consumers | length > 0
+    - nats_streams | length > 0 or nats_consumers | length > 0 or nats_kv_buckets | length > 0
     # A preview can't run a script it has only pretended to write.
     - not (ansible_check_mode and (nats_dirs is changed or nats_jetstream_script is changed))
