@@ -36,6 +36,25 @@
         - { path: "{{ kynes_data }}", owner: "{{ kynes_uid }}", mode: "0700" }
       register: kynes_dirs
 
+    - name: Check for the Kynes container
+      community.docker.docker_container_info:
+        name: kynes
+      register: kynes_container
+
+    - name: Check for the Kynes database
+      ansible.builtin.stat:
+        path: "{{ kynes_data }}/kynes.db"
+      register: kynes_state
+
+    # A newer Kynes release can migrate SQLite in place, and only a copy made before it starts goes back. Run before
+    # the configuration and compose file are written, so a failed backup leaves the old version on disk too.
+    - name: Back up Kynes state before its image changes
+      ansible.builtin.include_tasks: backup.yml
+      when:
+        - not ansible_check_mode
+        - kynes_state.stat.exists
+        - not kynes_container.exists or kynes_container.container.Config.Image != kynes_image
+
     - name: Write and validate the Kynes server configuration
       ansible.builtin.template:
         src: server.yml.j2
@@ -44,21 +63,12 @@
         group: "{{ kynes_uid }}"
         mode: "0640"
         validate: >-
-          docker run --rm --network none --user 0:0 -v %s:/etc/kynes/server.yml:ro
+          docker run --rm --network none --user 0:0
+          -e VAULT_ADDR=unix:///run/wyrwood/vault.sock
+          -v %s:/etc/kynes/server.yml:ro
           {{ kynes_image }} config validate --mode server
       no_log: true
       diff: false
-
-    - name: Preserve the SQLite database before the Kynes schema upgrade
-      ansible.builtin.script:
-        cmd: >-
-          backup-before-schema-2.py
-          {{ (kynes_data ~ '/kynes.db') | quote }}
-          /var/backups/kynes/pre-schema-2.db
-          {{ kynes_image | quote }}
-      register: kynes_backup
-      changed_when: "'Verified Kynes schema-1 backup' in kynes_backup.stdout"
-      when: not ansible_check_mode
 
     - name: Write the Kynes Compose file
       ansible.builtin.template:
