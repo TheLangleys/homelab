@@ -1,0 +1,30 @@
+# Managed by Ansible (homelab repo, role menagerie_controller).
+destroy table inet menagerie_controller
+table inet menagerie_controller {
+    set workspace_hosts {
+        type ipv4_addr
+{% if menagerie_controller_agent_sources %}
+        elements = { {{ menagerie_controller_agent_sources | join(', ') }} }
+{% endif %}
+    }
+
+    chain forward {
+        type filter hook forward priority -10; policy accept;
+        # Docker has already translated the published destination.
+        iifname "{{ menagerie_controller_lan_interface }}" ip saddr @workspace_hosts ip daddr {{ menagerie_controller_agent_address }} tcp dport 8022 ct status dnat ct original ip daddr {{ menagerie_controller_bind_address }} ct original proto-dst 8022 accept
+        tcp dport 8022 ct original ip daddr {{ menagerie_controller_bind_address }} ct original proto-dst 8022 drop
+        ip daddr {{ menagerie_controller_agent_address }} tcp dport 8022 drop
+    }
+
+    chain input {
+        type filter hook input priority -10; policy accept;
+        # Allow access through Docker forwarding only, including when docker-proxy is listening.
+        ip daddr {{ menagerie_controller_bind_address }} tcp dport 8022 drop
+    }
+
+    chain output {
+        type filter hook output priority -10; policy accept;
+        tcp dport 8022 ct original ip daddr {{ menagerie_controller_bind_address }} ct original proto-dst 8022 drop
+        ip daddr { {{ menagerie_controller_bind_address }}, {{ menagerie_controller_agent_address }} } tcp dport 8022 drop
+    }
+}

@@ -12,8 +12,8 @@
 - name: Check the controller prerequisites before deployment
   ansible.builtin.assert:
     that:
-      - menagerie_controller_bind_address in ansible_facts.all_ipv4_addresses
       - ansible_facts.architecture == 'x86_64'
+      - menagerie_controller_bind_address == ansible_facts[menagerie_controller_lan_interface].ipv4.address
       - menagerie_controller_settings.oidc_client_id | default('', true) | length > 0
       - menagerie_controller_backup.bucket | default('') is match('^[A-Za-z0-9-]{6,50}$')
       - menagerie_controller_backup.key_id | default('') is match('^[A-Za-z0-9]+$')
@@ -22,7 +22,8 @@
       - menagerie_controller_backup.age_recipient | default('') | hash('sha256') == menagerie_controller_backup_recipient_sha256
       - menagerie_controller_alert.token | default('') is match('^[A-Za-z0-9_-]+$')
     fail_msg: >-
-      Check the host architecture and bind address, oidc_client_id in {{ menagerie_controller_secret_path }},
+      Check the host architecture, LAN interface and bind address,
+      oidc_client_id in {{ menagerie_controller_secret_path }},
       bucket, key_id, application_key and age_recipient in {{ menagerie_controller_backup_secret_path }},
       the approved recipient checksum in inventory, and the token in homelab/ntfy/homelab.
     quiet: true
@@ -48,7 +49,6 @@
     - { path: "{{ menagerie_controller_dir }}/config", group: "{{ menagerie_controller_uid }}", mode: "0750" }
     - { path: "{{ menagerie_controller_dir }}/backup", group: root, mode: "0700" }
     - { path: "{{ menagerie_controller_age_dir }}", group: root, mode: "0700" }
-  register: menagerie_controller_dirs
 
 - name: Install the checksum-pinned age release
   when: not ansible_check_mode
@@ -93,6 +93,7 @@
     mode: "0640"
   no_log: true
   diff: false
+  register: menagerie_controller_config
 
 - name: Write the controller Compose file
   ansible.builtin.template:
@@ -101,6 +102,17 @@
     owner: root
     group: root
     mode: "0644"
+  register: menagerie_controller_compose
+
+- name: Validate and install the controller firewall rules
+  ansible.builtin.template:
+    src: menagerie-controller.nft.j2
+    dest: "{{ menagerie_controller_dir }}/menagerie-controller.nft"
+    owner: root
+    group: root
+    mode: "0600"
+    validate: /usr/sbin/nft --check --file %s
+  register: menagerie_controller_firewall
 
 - name: Install the online backup script
   ansible.builtin.copy:
@@ -130,7 +142,16 @@
   no_log: true
   diff: false
 
-- name: Install the controller backup units
+- name: Install the controller service unit
+  ansible.builtin.template:
+    src: menagerie-controller.service.j2
+    dest: /etc/systemd/system/menagerie-controller.service
+    owner: root
+    group: root
+    mode: "0644"
+  register: menagerie_controller_service
+
+- name: Install the firewall and backup units
   ansible.builtin.template:
     src: "{{ item }}.j2"
     dest: "/etc/systemd/system/{{ item }}"
@@ -138,10 +159,18 @@
     group: root
     mode: "0644"
   loop:
+    - menagerie-controller-firewall.service
     - menagerie-controller-backup.service
     - menagerie-controller-backup.timer
     - menagerie-controller-backup-alert.service
   register: menagerie_controller_units
+
+- name: Load the controller firewall before it can publish a port
+  ansible.builtin.systemd_service:
+    name: menagerie-controller-firewall.service
+    daemon_reload: "{{ menagerie_controller_service is changed or menagerie_controller_units is changed }}"
+    state: "{{ 'reloaded' if menagerie_controller_firewall is changed else 'started' }}"
+  when: not ansible_check_mode
 
 - name: Enable the daily controller backup timer
   ansible.builtin.systemd_service:
@@ -152,12 +181,28 @@
   when: not (ansible_check_mode and menagerie_controller_units is changed)
 
 - name: Start the controller Compose project
-  community.docker.docker_compose_v2:
-    project_src: "{{ menagerie_controller_dir }}"
-    state: present
-    wait: true
-    wait_timeout: 90
-  when: not (ansible_check_mode and menagerie_controller_dirs is changed)
+  ansible.builtin.systemd_service:
+    name: menagerie-controller.service
+    enabled: true
+    state: >-
+      {{ 'restarted' if (menagerie_controller_config is changed or menagerie_controller_compose is changed
+                         or menagerie_controller_service is changed) else 'started' }}
+  when: not ansible_check_mode
+
+- name: Wait for the controller container before backing it up
+  ansible.builtin.command:
+    argv:
+      - /usr/bin/docker
+      - inspect
+      - --format
+      - "{% raw %}{{.State.Health.Status}}{% endraw %}"
+      - menagerie-controller
+  register: menagerie_controller_container
+  changed_when: false
+  until: menagerie_controller_container.rc == 0 and menagerie_controller_container.stdout == 'healthy'
+  retries: 18
+  delay: 5
+  when: not ansible_check_mode
 
 - name: Run the first controller backup before handing off
   ansible.builtin.command:

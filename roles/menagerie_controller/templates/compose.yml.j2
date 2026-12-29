@@ -5,7 +5,8 @@ services:
   menagerie-controller:
     image: {{ menagerie_controller_image }}
     container_name: menagerie-controller
-    restart: unless-stopped
+    # The systemd unit starts Compose only after the host firewall is loaded.
+    restart: "no"
 {% if menagerie_controller_accept_agents | bool %}
     ports:
       - "{{ menagerie_controller_bind_address }}:8022:8022"
@@ -32,11 +33,19 @@ services:
         bind: { create_host_path: false }
       - menagerie-data:/var/lib/menagerie
     networks:
-      - homelab
+      homelab: {}
+      agents:
+        ipv4_address: {{ menagerie_controller_agent_address }}
+        gw_priority: 1
 
 networks:
   homelab:
     external: true
+  agents:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: {{ menagerie_controller_agent_subnet }}
 
 volumes:
   menagerie-data:

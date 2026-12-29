@@ -6,7 +6,7 @@ oidc:
 
 agents:
 {% if menagerie_controller_accept_agents | bool %}
-  listen: ":8022"
+  listen: "{{ menagerie_controller_agent_address }}:8022"
 {% else %}
   listen: "127.0.0.1:8022"
 {% endif %}
