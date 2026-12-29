@@ -100,7 +100,10 @@ Controller `wyrwood.internal` (docker-infra); an agent on every Docker host. [Up
 | docker-infra | name `homelab-runner` | `homelab-runner` | 1502 `homelab-runner` |
 | gtr6 | compose `menagerie/menagerie` | `menagerie` | 1000 `workspaces` |
 | gtr6 | name `devcontainer-<slug>`, one per workspace | `workspace`, `xolotl-client-key` | 1000 `workspaces` |
-| 4-rk1 pilot | compose `menagerie/menagerie`, directory `menagerie` | `menagerie-rk4` | 981 `wyrwood` |
+| 1-rk1 | compose `menagerie/menagerie`, directory `menagerie` | `menagerie-rk1` | 981 `wyrwood` |
+| 2-rk1 | compose `menagerie/menagerie`, directory `menagerie` | `menagerie-rk2` | 981 `wyrwood` |
+| 3-rk1 | compose `menagerie/menagerie`, directory `menagerie` | `menagerie-rk3` | 981 `wyrwood` |
+| 4-rk1 | compose `menagerie/menagerie`, directory `menagerie` | `menagerie-rk4` | 1000 `workspaces` |
 | ser6-max | compose `hermes/hermes` | `hermes-agent` | |
 | tinomen-dev | name `devcontainer-homelab` (additional policy) | `homelab-agent` | 1000 `tinomen` |
 | wtr-pro | compose `ntfy/secrets`, directory `ntfy-secrets` | `ntfy`: read `kv/data/homelab/ntfy` | |
@@ -116,7 +119,7 @@ added to `workspaces` by hand.
 
 Menagerie manages the GTR6 workspace policies through its **Policies** screen. The next workspace apply, start, or rebuild replaces edits made directly in Wyrwood. The operator key is `menagerie-gtr6-3`, offered as `menagerie-operator-3`. Use the live Wyrwood grant to verify which policies it can list and bind and which bindings it can see.
 
-Each RK1 has a separate Wyrwood service policy and Transit signer. On `4-rk1`, policy `menagerie-rk4` offers the `menagerie-rk4` Ed25519 Transit signer. Give that signer Read and Bind on `4-rk1` for the workspace policies the board applies. The service uses the Wyrwood agent's existing primary group so the binding can be saved before Apply. Menagerie adds that group when starting its services as the workspace root's owner. Ansible adds the `workspaces` group (GID 1000) to the Wyrwood agent for workspace containers. It initializes the pilot's empty host-local vault at `/workspaces/.shared/mnemonic-vaults/wyrd-company`, creates the shared caches, and generates the Workspace browser seccomp profile for the installed Docker Engine version.
+Each RK1 uses its own Wyrwood service policy and same-named Ed25519 Transit signer from the table. The service policy provides `wyrd-automation` signing and read access to `kv/data/xolotl/keys/devcontainer-provisioner/menagerie`. Approve each signer for Read and Bind on its own RK1 and the workspace policies it applies. A fresh board's service binding can use the Wyrwood agent's existing primary group. Menagerie adds the binding's group when starting its services as the workspace root's owner. Ansible adds the `workspaces` group (GID 1000) to the Wyrwood agent for workspace containers, initializes an empty host-local vault at `/workspaces/.shared/mnemonic-vaults/wyrd-company`, creates the shared caches, and generates the Workspace browser seccomp profile for the installed Docker Engine version.
 
 See the [Menagerie enrollment plan](menagerie-controller.md#stage-the-joins) for the GTR6 policy baseline and the differences on tinomen-dev. Check live grants and selections before each join.
 

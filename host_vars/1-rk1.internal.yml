@@ -3,3 +3,5 @@
 # The boot files live on eMMC. The system and /srv live on a 500 GB NVMe SSD.
 # A separate 1 TB SATA SSD is unpartitioned.
 # No uid-1000 account.
+
+menagerie_operator_key: menagerie-rk1
