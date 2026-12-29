@@ -33,10 +33,10 @@
     name: menagerie
   register: menagerie_container
 
-- name: Prepare directories for a new workspace host
+- name: Prepare a new workspace host
   when: menagerie_workspace_owner is defined
   block:
-    - name: Create the workspace root and socket directory
+    - name: Create the workspace root, shared directories, and socket directory
       ansible.builtin.file:
         path: "{{ item }}"
         state: directory
@@ -46,6 +46,58 @@
       loop:
         - /workspaces
         - /var/lib/menagerie-sockets
+        - /workspaces/.shared
+        - /workspaces/.shared/caches/homebrew
+        - /workspaces/.shared/caches/npm/global
+        - /workspaces/.shared/caches/npm/local
+        - /workspaces/.shared/caches/pnpm
+        - /workspaces/.shared/caches/uv/packages
+        - /workspaces/.shared/caches/uv/tools
+        - /workspaces/.shared/caches/gh/extensions
+        - /workspaces/.shared/caches/browsers
+        - /workspaces/.shared/caches/go-pkg
+        - /workspaces/.shared/caches/cargo
+        - /workspaces/.shared/mnemonic-vault
+
+    - name: Create the shared CA directory
+      ansible.builtin.file:
+        path: /workspaces/.shared/ca-certificates
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: Install the homelab CA for workspace containers
+      ansible.builtin.copy:
+        src: /usr/local/share/ca-certificates/homelab-root.crt
+        dest: /workspaces/.shared/ca-certificates/homelab-root.crt
+        remote_src: true
+        owner: root
+        group: root
+        mode: "0644"
+      when: not ansible_check_mode
+
+    - name: Install Git for the shared mnemonic vault
+      ansible.builtin.apt:
+        name: git
+        state: present
+        cache_valid_time: 3600
+
+    - name: Initialize the host-local mnemonic vault
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/setpriv
+          - "--reuid={{ menagerie_workspace_owner }}"
+          - "--regid={{ menagerie_workspace_owner }}"
+          - --clear-groups
+          - git
+          - init
+          - --initial-branch=main
+          - /workspaces/.shared/mnemonic-vault
+        creates: /workspaces/.shared/mnemonic-vault/.git/HEAD
+      environment:
+        GIT_CONFIG_GLOBAL: /dev/null
+      when: not ansible_check_mode
 
     - name: Check whether Wyrwood already manages the consumer directory
       ansible.builtin.stat:

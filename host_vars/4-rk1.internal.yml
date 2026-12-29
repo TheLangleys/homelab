@@ -4,10 +4,10 @@
 # No uid-1000 account.
 
 wyrwood_access_groups:
-  - name: tinomen
-    gid: 1001
+  - name: workspaces
+    gid: 1000
 
-menagerie_workspace_owner: tinomen
+menagerie_workspace_owner: "1000"
 menagerie_operator_key: menagerie-rk1
 menagerie_agent_controller:
   name: 4-rk1

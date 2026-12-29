@@ -100,6 +100,7 @@ Controller `wyrwood.internal` (docker-infra); an agent on every Docker host. [Up
 | docker-infra | name `homelab-runner` | `homelab-runner` | 1502 `homelab-runner` |
 | gtr6 | compose `menagerie/menagerie` | `menagerie` | 1000 `workspaces` |
 | gtr6 | name `devcontainer-<slug>`, one per workspace | `workspace`, `xolotl-client-key` | 1000 `workspaces` |
+| 4-rk1 pilot (planned) | compose `menagerie/menagerie`, directory `menagerie` | `menagerie-rk1` | Owner only |
 | ser6-max | compose `hermes/hermes` | `hermes-agent` | |
 | tinomen-dev | name `devcontainer-homelab` (additional policy) | `homelab-agent` | 1000 `tinomen` |
 | wtr-pro | compose `ntfy/secrets`, directory `ntfy-secrets` | `ntfy`: read `kv/data/homelab/ntfy` | |
@@ -114,6 +115,8 @@ Access groups 1502 through 1508 are created by role `wyrwood_agent` (`wyrwood_ac
 added to `workspaces` by hand.
 
 Menagerie manages the GTR6 workspace policies through its **Policies** screen. The next workspace apply, start, or rebuild replaces edits made directly in Wyrwood. The operator key is `menagerie-gtr6-3`, offered as `menagerie-operator-3`. Use the live Wyrwood grant to verify which policies it can list and bind and which bindings it can see.
+
+The RK1 service policy `menagerie-rk1` uses the existing `wyrd-automation` GitHub App and Menagerie Xolotl provisioner. Its Compose binding uses owner-only socket access because Menagerie runs as root. Ansible adds the `workspaces` group (GID 1000) to the Wyrwood agent for the workspace containers. The service policy offers the dedicated `menagerie-rk1` Ed25519 Transit signer. Give that signer Read and Bind on the RK1 agents and only the workspace policies they apply. A shared signer can change bindings within its grant on any of the four RK1s. GTR6 and tinomen-dev retain their separate operator keys and host scopes.
 
 See the [Menagerie enrollment plan](menagerie-controller.md#stage-the-joins) for the GTR6 policy baseline and the differences on tinomen-dev. Check live grants and selections before each join.
 
