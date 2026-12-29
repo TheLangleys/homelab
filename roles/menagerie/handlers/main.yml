@@ -8,3 +8,7 @@
   when:
     - menagerie_start is not changed
     - not (ansible_check_mode and menagerie_dirs is changed)
+
+- name: Reload devcontainer AppArmor profile
+  ansible.builtin.command: /usr/sbin/apparmor_parser -r /etc/apparmor.d/devcontainer-chrome-sandbox
+  changed_when: true

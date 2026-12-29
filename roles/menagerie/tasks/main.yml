@@ -85,3 +85,8 @@
   register: menagerie_start
   # A preview has only pretended to create the project directory on a first run.
   when: not (ansible_check_mode and menagerie_dirs is changed)
+
+- name: Configure AppArmor for devcontainer browser sandboxes on Ubuntu
+  ansible.builtin.import_tasks: apparmor.yml
+  when: ansible_facts.distribution == 'Ubuntu'
+  tags: menagerie_apparmor
