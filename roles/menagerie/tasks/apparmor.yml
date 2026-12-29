@@ -1,0 +1,15 @@
+---
+# Privileged (DinD) devcontainers run unconfined under AppArmor. On Ubuntu hosts with
+# kernel.apparmor_restrict_unprivileged_userns=1, Chrome/Chromium sandboxes inside those containers
+# need an unconfined profile granting userns so AppArmor does not transition them into
+# unprivileged_userns and deny CAP_SYS_ADMIN. The profile uses abi/5.0 for Ubuntu 26.04's parser.
+
+- name: Install the devcontainer Chrome sandbox AppArmor profile
+  ansible.builtin.copy:
+    src: devcontainer-chrome-sandbox
+    dest: /etc/apparmor.d/devcontainer-chrome-sandbox
+    owner: root
+    group: root
+    mode: "0644"
+    validate: /usr/sbin/apparmor_parser -Q -K %s
+  notify: Reload devcontainer AppArmor profile
