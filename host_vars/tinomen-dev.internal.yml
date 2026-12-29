@@ -29,6 +29,10 @@ wyrwood_access_groups:
     gid: 1000
 
 menagerie_name: menagerie.tinomen-dev.internal
+menagerie_agent_controller:
+  name: tinomen-dev
+  address: ssh://192.168.0.45:8022
+  host-key: SHA256:XaLG9bnh7jjAj7cJYwOTZ2h/Y/xd5zjWQL/pHhMS/UM
 menagerie_operator_key: menagerie-tinomen-dev
 menagerie_xolotl_provisioner_name: menagerie-tinomen-dev
 # wyrd-automation stays first: the backup repository and template registered with no credential use the first App
