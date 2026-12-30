@@ -56,3 +56,23 @@
     - deck_binding.stat.exists
     # A preview has only pretended to create the project directory on a first run.
     - not (ansible_check_mode and deck_dirs is changed)
+
+- name: Flush handlers before checking Deck health
+  ansible.builtin.meta: flush_handlers
+
+- name: Wait for Deck to become healthy
+  ansible.builtin.command:
+    argv:
+      - docker
+      - inspect
+      - --format
+      - "{% raw %}{{.State.Status}} {{.State.Health.Status}}{% endraw %}"
+      - "{{ deck_container }}"
+  register: deck_health
+  changed_when: false
+  until: deck_health.rc == 0 and deck_health.stdout == 'running healthy'
+  retries: 18
+  delay: 5
+  when:
+    - deck_binding.stat.exists
+    - not ansible_check_mode
