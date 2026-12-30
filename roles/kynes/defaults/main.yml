@@ -4,12 +4,9 @@ kynes_data: /srv/kynes
 # Copies of Kynes's state, made before its image changes (tasks/backup.yml). The newest are kept.
 kynes_backup_dir: /srv/kynes-backups
 kynes_backup_keep: 3
-kynes_image: ghcr.io/wyrd-company/kynes:0.2.0@sha256:efee934ead61b17b65d4562633286bdb9832f756bc1fd7a9b83771d3c0e063e1
+kynes_image: ghcr.io/wyrd-company/kynes:0.3.0@sha256:85fe7ae19299c0d99f60bd2f7032fa6ea4b4b07f8c220f1799567d551048fc88
 kynes_name: kynes.internal
 kynes_oidc_issuer: https://pocketid.internal
-# Workspace clients allowed to submit and collect agent requests. Each entry reads
-# <kynes_vault_mount>/<kynes_vault_prefix>/clients/<name> field `secret` through Wyrwood.
-kynes_clients: []
 
 kynes_uid: 65532
 kynes_socket_gid: 1506

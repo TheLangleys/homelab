@@ -21,13 +21,3 @@ vault:
 key-custody:
   mount: {{ kynes_vault_mount }}
   path-prefix: {{ kynes_vault_prefix }}
-{% if kynes_clients %}
-clients:
-{% for client in kynes_clients %}
-  {{ client }}:
-    vault:
-      mount: {{ kynes_vault_mount }}
-      path: {{ kynes_vault_prefix }}/clients/{{ client }}
-      key: secret
-{% endfor %}
-{% endif %}

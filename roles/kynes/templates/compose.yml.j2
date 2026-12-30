@@ -16,7 +16,8 @@ services:
       caddy.reverse_proxy: "{{ '{{' }}upstreams 8080{{ '}}' }}"
     volumes:
       - ./config:/etc/kynes:ro
-      # The homelab CA signs the Pocket ID issuer's certificate.
+      # The homelab CA signs the certificates of Pocket ID and of OpenBao, whose SSH CA key Kynes fetches over HTTPS
+      # with these system trust roots.
       - /etc/ssl/certs/ca-certificates.crt:/etc/ssl/certs/ca-certificates.crt:ro
       - type: bind
         source: {{ kynes_data }}
