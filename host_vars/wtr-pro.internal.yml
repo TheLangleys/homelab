@@ -4,6 +4,8 @@
 # uid 1000 is `services`, the account its services run as.
 
 menagerie_controller_enabled: true
+menagerie_controller_name: menagerie.internal
+menagerie_controller_redirect_from: menagerie-controller.internal
 menagerie_controller_bind_address: 192.168.0.45
 menagerie_controller_lan_interface: eno1
 menagerie_controller_agent_subnet: 172.29.246.0/29
