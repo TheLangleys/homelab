@@ -1,12 +1,43 @@
 ---
-- name: Install controller backup tools
+- name: Install controller deployment and backup tools
   ansible.builtin.apt:
     name:
       - curl
+      - python3-requests
       - rclone
       - sqlite3
     install_recommends: false
     state: present
+
+- name: Read the deployed controller image
+  community.docker.docker_container_info:
+    name: menagerie-controller
+  register: menagerie_controller_deployed_container
+  no_log: true
+
+- name: Back up initialized controller state before changing the image
+  when: >-
+    not menagerie_controller_deployed_container.exists or
+    menagerie_controller_deployed_container.container.Config.Image != menagerie_controller_image
+  block:
+    - name: Find the existing controller data volume
+      community.docker.docker_volume_info:
+        name: "{{ menagerie_controller_volume }}"
+      register: menagerie_controller_existing_volume
+
+    - name: Check for the controller database
+      ansible.builtin.stat:
+        path: "{{ menagerie_controller_existing_volume.volume.Mountpoint }}/state/menagerie.db"
+        get_checksum: false
+        get_mime: false
+        get_attributes: false
+      register: menagerie_controller_existing_database
+      when: menagerie_controller_existing_volume.exists
+
+    - name: Verify an off-host backup before replacing the controller configuration or image
+      ansible.builtin.command:
+        argv: [systemctl, start, menagerie-controller-backup.service]
+      when: menagerie_controller_existing_database.stat.exists | default(false)
 
 - name: Create the controller deployment directories
   ansible.builtin.file:
