@@ -21,7 +21,7 @@ homelab's data live.
 | `wyrwood` | `transit` | Signing keys that never leave OpenBao, such as `homelab-ansible` (the `ansible` account's SSH key), `gh-app-homelab-runner` and each workspace's Deck identity, `deck-<workspace>` (`deck-client.fish`) |
 | `wyrwood` | `pki_services` | Homelab Services Intermediate CA, name-constrained to `.internal`. Role `homelab-services` issues server certificates for `*.internal`. Role `edge-workspace-client` issues the `edge.homelab.internal` client certificate. Both use EC P-256, 30 days, and DNS SANs |
 | `wyrwood` | `pki_xolotl_proxy` | Intermediate CA signed by root `pki`, with `permitted_dns_domains=daily-cloudcode-pa.googleapis.com`. Role `xolotl-forward-proxy` signs certificates for the forward proxy. Set up by `xolotl-proxy-pki.fish`; the intermediate expires 2027-12-11 |
-| `wyrwood` | `ssh` | SSH certificate authority for Gelato (`https://openbao.internal:8200/v1/wyrwood/ssh/public_key`, signing role `ssh/roles/gelato`) |
+| `wyrwood` | `ssh` | SSH certificate authority for Gelato and for Kynes clients (`https://openbao.internal:8200/v1/wyrwood/ssh/public_key`). Signing roles `ssh/roles/gelato` and `ssh/roles/kynes-client` (`kynes-ssh-ca.fish`) |
 
 ### Policies
 
@@ -56,7 +56,6 @@ Policies in `wyrwood` that Wyrwood bindings use are edited in Wyrwood's interfac
 | `kiroshi/connections/<connection>`, `kiroshi/github/<organization>` | `credential` or `token`, and `kiroshi-write` | Kiroshi writes and reads them through Wyrwood, when a service owner enters one on the Controller's page |
 | `homelab/kynes/service` | `oidc_client_id`, `oidc_client_secret`, `cookie_key` | Ansible reads the client ID and Kynes reads the two secrets through Wyrwood |
 | `homelab/kynes/operators/<handle>` | `private-key` | Kynes creates and reads the operator signing key through Wyrwood |
-| `homelab/kynes/clients/<name>` | `secret` | Kynes and the named client workspace read the shared client secret through Wyrwood when `kynes_clients` lists `<name>` |
 | `homelab/menagerie` | `oidc_client_id`, and `<app>_app_id` for each GitHub App in `menagerie_github_apps`, such as `wyrd_automation_app_id` | `menagerie` |
 | `homelab/menagerie/controller` | `oidc_client_id` | [Standalone Menagerie controller](menagerie-controller.md) |
 | `homelab/nats/nsc` | `tgz`: the nsc stores and keys (operator, accounts, users) | `nats-user.fish` |
@@ -111,7 +110,7 @@ Controller `wyrwood.internal` (docker-infra); an agent on every Docker host. [Up
 | wtr-pro | compose `trowel/trowel`, directory `trowel` | `trowel`: read `kv/data/homelab/nats/trowel` and `kv/data/homelab/trowel/github/*` | 1503 `trowel` |
 | wtr-pro | compose `deck/deck`, directory `deck` | `deck`: read `kv/data/homelab/deck/host`, `kv/data/homelab/nats/deck` and `kv/data/deck/bots/*` | 1504 `deck` |
 | wtr-pro | compose `seek/seek`, directory `seek` | `seek`: read `kv/data/homelab/seek` | 1505 `seek` |
-| wtr-pro | compose `kynes/kynes`, directory `kynes` | `kynes`: read its service secret, create and read operator keys, and read client secrets under `homelab/kynes/clients/*` when agent clients are configured | 1506 `kynes` |
+| wtr-pro | compose `kynes/kynes`, directory `kynes` | `kynes`: read its service secret and create and read operator keys | 1506 `kynes` |
 | wtr-pro | compose `kiroshi/kiroshi`, directory `kiroshi` | `kiroshi`: read its service secret; create, update, read and delete the credentials under `kiroshi/` | 1507 `kiroshi` |
 | wtr-pro | compose `gelato/gelato`, directory `gelato` | `gelato`: read `kv/data/homelab/nats/gelato` | 1508 `gelato` |
 
@@ -315,15 +314,35 @@ path "kv/data/homelab/kynes/service" {
 path "kv/data/homelab/kynes/operators/*" {
   capabilities = ["create", "read"]
 }
+```
 
-path "kv/data/homelab/kynes/clients/*" {
-  capabilities = ["read"]
+### Let workspaces submit requests
+
+Agent requests (`kynes request`, `kynes collect`, and team templates) are signed with an SSH identity that an operator trusts; `kynes verify` and `kynes attenuate` need none. Each workspace signs with a one-hour certificate from OpenBao's `wyrwood/ssh` certificate authority, which its Wyrwood SSH agent offers with the comment `kynes-client` and renews. The certificate's one principal is the workspace's name, which Kynes shows as the client. Apply cannot do these steps: its OpenBao policy cannot write signing roles, and Wyrwood, Menagerie and Kynes take them only from a signed-in operator.
+
+1. Run `fish scripts/openbao/kynes-ssh-ca.fish` from a workstation and enter the OpenBao root token at its prompt. It writes the signing role `ssh/roles/kynes-client` and prints the certificate authority's fingerprint. Do this first, because Wyrwood refuses a policy whose SSH role does not exist.
+2. In Wyrwood, create policy `kynes-client` with SSH role (`ssh.ca-roles`) `kynes-client` and the HCL below. The second rule grants nothing: Wyrwood gives a binding the value `kynes_client`, which the signing role reads, only when a policy names it in a path.
+3. Allow each Menagerie operator key to bind `kynes-client`, then mark it required on Menagerie's **Policies** screen. Menagerie sets `kynes_client` to the workspace's name. Check that each workspace's apply succeeded and that `ssh-add -l` in the workspace lists `kynes-client`.
+4. In Kynes, open **Clients** and add the certificate authority by URL, `https://openbao.internal:8200/v1/wyrwood/ssh/public_key`. Compare its fingerprint with the one the script printed.
+5. In the workspace, upgrade the `kynes` CLI to 0.3.0 before adding `ssh-identity: cert:comment:kynes-client` to `~/.config/kynes/client.yml` ([Kynes workspace setup](https://github.com/wyrd-company/kynes/blob/0.3.0/docs/user/install.md#let-its-agents-submit-requests)). Submit a test request and confirm that it shows the workspace's name.
+
+```hcl
+path "ssh/sign/kynes-client" {
+  capabilities = ["update"]
+}
+
+path "kv/data/homelab/kynes/clients/{{binding.kynes_client}}" {
+  capabilities = ["deny"]
 }
 ```
 
-Starting with Kynes 0.2.0, agent requests (`kynes request`, `kynes collect`, and team templates) require a configured client name and secret; `kynes verify` and `kynes attenuate` still work without one. To enable a workspace client, extend the `kynes` Wyrwood policy with the `homelab/kynes/clients/*` rule above, store a random secret of at least 32 characters at `kv/homelab/kynes/clients/<name>` (field `secret`, namespace `wyrwood`), grant that workspace's Wyrwood policy read access to its own path, add `<name>` to `kynes_clients` in `host_vars/wtr-pro.internal.yml`, and merge so Apply deploys the updated `server.yml` and restarts Kynes. Once Kynes is healthy, upgrade the workspace CLI, configure its `credentials.yml` entry ([Kynes workspace setup](https://github.com/wyrd-company/kynes/blob/0.2.0/docs/user/install.md#let-its-agents-submit-requests)), and submit a test request from that workspace to confirm it appears with its client name.
+Kynes trusts the certificate authority, not the role, so whoever can sign with another role on `wyrwood/ssh` can name any client that role's `allowed_users` permits. Keep `ssh/roles/gelato` from signing bare workspace names, or list the workspaces as the principals the authority may name when you add it in **Clients**. In the other direction, Gelato ignores a workspace's name as a principal, except `admin`, which it reads as server administrator: do not name a workspace `admin`.
 
-Before merging a Kynes upgrade that triggers Apply, pause token signing, voucher issuance, and revocations across all operators through the backup and trial, because the backup script restarts the previous container before Compose replaces it ([Kynes rollback guide](https://github.com/wyrd-company/kynes/blob/0.2.0/docs/user/run-the-service.md#decide-when-to-roll-back)). Before Apply changes the image, it stops the container, archives `/srv/kynes` into `/srv/kynes-backups` (root only, the three newest kept), and starts the old container again. To roll back, first have every operator cancel live vouchers and record their decisions and revocations since the backup (tokens signed after the backup remain valid until expiry and cannot be revoked on the restored service, and tokens revoked since the backup become valid again until re-revoked). Next, pause and drain Apply as in [Upgrade Wyrwood](wyrwood-upgrade.md#go-back-to-the-earlier-version) (`gh workflow disable apply.yml -R TheLangleys/homelab`, cancel any queued runs, and wait for any in-flight run to complete) so a queued run cannot redeploy the newer image and re-migrate the restored database. Merge a revert of the upgrade to `main`, stop `kynes` on `wtr-pro`, move `/srv/kynes` aside and extract the archive named by Apply (`Kynes state backed up to ...`) into a fresh `/srv/kynes`, then re-enable `apply.yml` and run Apply from reverted `main` with **Preview only** cleared. Before returning the restored service to use, have every operator sign in and reapply their recorded revocations, and restore the 0.1.4 CLI and bundled skill on any workspaces already upgraded ([Restore the 0.1.4 CLI and skill](https://github.com/wyrd-company/kynes/blob/0.2.0/docs/user/install.md#restore-the-014-cli-and-skill)).
+### Upgrade and roll back
+
+Before merging a Kynes upgrade that triggers Apply, pause token signing, voucher issuance, and revocations across all operators through the backup and trial, because the backup script restarts the previous container before Compose replaces it ([Kynes rollback guide](https://github.com/wyrd-company/kynes/blob/0.3.0/docs/user/run-the-service.md#decide-when-to-roll-back)). Before Apply changes the image, it stops the container, archives `/srv/kynes` into `/srv/kynes-backups` (root only, the three newest kept), and starts the old container again. To roll back, first have every operator cancel live vouchers and record their decisions and revocations since the backup (tokens signed after the backup remain valid until expiry and cannot be revoked on the restored service, and tokens revoked since the backup become valid again until re-revoked). Next, pause and drain Apply as in [Upgrade Wyrwood](wyrwood-upgrade.md#go-back-to-the-earlier-version) (`gh workflow disable apply.yml -R TheLangleys/homelab`, cancel any queued runs, and wait for any in-flight run to complete) so a queued run cannot redeploy the newer image and re-migrate the restored database. Merge a revert of the upgrade to `main`, stop `kynes` on `wtr-pro`, move `/srv/kynes` aside and extract the archive named by Apply (`Kynes state backed up to ...`) into a fresh `/srv/kynes`, then re-enable `apply.yml` and run Apply from reverted `main` with **Preview only** cleared. Before returning the restored service to use, have every operator sign in and reapply their recorded revocations. On any workspace already upgraded, remove `ssh-identity` from `~/.config/kynes/client.yml` before restoring the earlier CLI and bundled skill, because an earlier CLI refuses a file that has it. The certificate authorities and keys trusted in **Clients** go with the restored database, so add them again after the next upgrade. The 0.3.0 upgrade ran from 0.1.4, so going back returns to 0.1.4 ([Restore the 0.1.4 CLI and skill](https://github.com/wyrd-company/kynes/blob/0.2.0/docs/user/install.md#restore-the-014-cli-and-skill)).
+
+### Check the service
 
 The `/healthz` endpoint checks SQLite and OpenBao. Docker probes it inside the container, and Ansible checks it through Caddy after starting Compose. Caddy continues to route public token verification requests if the OpenBao check fails. From a workspace, check `curl -fsS https://kynes.internal/healthz` for `{"status":"ok"}`. Sign in, confirm the operator handle, and issue a token. Set `KYNES_SERVICE_URL=https://kynes.internal` for the workspace CLI and verify the token. After restarting the container, confirm that the token remains in the live list and that Kynes can still sign as the same operator.
 
