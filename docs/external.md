@@ -31,7 +31,7 @@ homelab's data live.
 | root | `ssh-user` | Sign SSH user certificates. Given with the OIDC login |
 | `wyrwood` | `homelab-runner` | The Actions runner's binding; includes issuing from `pki_services/issue/homelab-services` and `pki_services/issue/edge-workspace-client` |
 | `wyrwood` | `xolotl-forward-proxy` | Update `pki_xolotl_proxy/sign/xolotl-forward-proxy`, with `allowed_parameters` limited to `csr` and `common_name`. Attached to AppRole `xolotl` beside its own policy `xolotl` (`xolotl-proxy-pki.fish`) |
-| `wyrwood` | Wyrwood policy `homelab-agent` | Read `transit/keys/homelab-agent` and update `transit/sign/homelab-agent`; offers the `homelab-agent` SSH identity. Selected only by `devcontainer-homelab` on tinomen-dev |
+| `wyrwood` | Wyrwood policy `homelab-agent` | Read `transit/keys/homelab-agent` and update `transit/sign/homelab-agent`; offers the `homelab-agent` SSH identity. Selected per workspace in Menagerie |
 
 Policies in `wyrwood` that Wyrwood bindings use are edited in Wyrwood's interface, not with `bao policy write`.
 
@@ -105,7 +105,6 @@ Controller `wyrwood.internal` (docker-infra); an agent on every Docker host. [Up
 | 3-rk1 | compose `menagerie/menagerie`, directory `menagerie` | `menagerie-rk3` | 981 `wyrwood` |
 | 4-rk1 | compose `menagerie/menagerie`, directory `menagerie` | `menagerie-rk4` | 1000 `workspaces` |
 | ser6-max | compose `hermes/hermes` | `hermes-agent` | |
-| tinomen-dev | name `devcontainer-homelab` (additional policy) | `homelab-agent` | 1000 `tinomen` |
 | wtr-pro | compose `ntfy/secrets`, directory `ntfy-secrets` | `ntfy`: read `kv/data/homelab/ntfy` | |
 | wtr-pro | compose `trowel/trowel`, directory `trowel` | `trowel`: read `kv/data/homelab/nats/trowel` and `kv/data/homelab/trowel/github/*` | 1503 `trowel` |
 | wtr-pro | compose `deck/deck`, directory `deck` | `deck`: read `kv/data/homelab/deck/host`, `kv/data/homelab/nats/deck` and `kv/data/deck/bots/*` | 1504 `deck` |
