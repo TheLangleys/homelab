@@ -45,10 +45,15 @@ services:
       net.ipv6.conf.all.forwarding: "0"
     labels:
       foo.wyrd.menagerie-controller-proxy-config: "{{ lookup('ansible.builtin.template', 'http-proxy.cfg.j2') | hash('sha256') }}"
-      caddy: {{ menagerie_controller_name }}
-      caddy.import: openbao_tls
-      caddy.reverse_proxy: "{{ '{{' }}upstreams 8080{{ '}}' }}"
-      caddy.reverse_proxy.health_uri: /healthz
+      caddy_0: {{ menagerie_controller_name }}
+      caddy_0.import: openbao_tls
+      caddy_0.reverse_proxy: "{{ '{{' }}upstreams 8080{{ '}}' }}"
+      caddy_0.reverse_proxy.health_uri: /healthz
+{% if menagerie_controller_redirect_from is defined %}
+      caddy_1: {{ menagerie_controller_redirect_from }}
+      caddy_1.import: openbao_tls
+      caddy_1.redir: "https://{{ menagerie_controller_name }}{uri} 307"
+{% endif %}
     configs:
       - source: http_proxy
         target: /usr/local/etc/haproxy/haproxy.cfg

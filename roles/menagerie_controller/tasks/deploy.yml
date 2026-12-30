@@ -237,6 +237,21 @@
   retries: 12
   delay: 5
 
+- name: Check that the former controller address redirects through Caddy
+  ansible.builtin.uri:
+    url: "https://{{ menagerie_controller_redirect_from }}/healthz?from=bootstrap"
+    use_proxy: false
+    follow_redirects: none
+    status_code: 307
+    timeout: 5
+  register: menagerie_controller_redirect
+  until:
+    - menagerie_controller_redirect.status == 307
+    - menagerie_controller_redirect.location | default('') == 'https://' ~ menagerie_controller_name ~ '/healthz?from=bootstrap'
+  retries: 12
+  delay: 5
+  when: menagerie_controller_redirect_from is defined
+
 - name: Check that controller sign-in redirects to Pocket ID with the configured callback
   block:
     - name: Read the controller sign-in redirect

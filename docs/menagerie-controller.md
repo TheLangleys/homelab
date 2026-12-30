@@ -1,6 +1,6 @@
 # Menagerie controller and workspace hosts
 
-The controller is assigned to `wtr-pro.internal` in the `menagerie-controller` Compose project. Its one data volume is `menagerie-controller_menagerie-data`. The image runs the controller process as UID 10001. Caddy serves `https://menagerie-controller.internal` through an HTTP proxy on the `homelab` overlay. The controller itself joins only a private bridge. Workspace hosts dial `ssh://192.168.0.45:8022`. Compose publishes that port on the LAN address and the SSH service listens on its bridge address. Agents supply workspace and Git credentials on their own hosts. [Upstream controller installation](https://wyrd.foo/docs/menagerie/add-hosts/)
+The controller is assigned to `wtr-pro.internal` in the `menagerie-controller` Compose project. Its one data volume is `menagerie-controller_menagerie-data`. The image runs the controller process as UID 10001. Caddy serves `https://menagerie.internal` through an HTTP proxy on the `homelab` overlay and redirects `https://menagerie-controller.internal` to it. The controller itself joins only a private bridge. Workspace hosts dial `ssh://192.168.0.45:8022`. Compose publishes that port on the LAN address and the SSH service listens on its bridge address. Agents supply workspace and Git credentials on their own hosts. [Upstream controller installation](https://wyrd.foo/docs/menagerie/add-hosts/)
 
 ## Prepare the controller
 
@@ -11,7 +11,7 @@ The controller is assigned to `wtr-pro.internal` in the `menagerie-controller` C
 
 The activation flag controls whether Apply manages the role. Decommission a deployed controller through an approved removal play that disables and stops `menagerie-controller.service`, stops the backup timer and any running backup service, and preserves the backup and data volume. After the controller stops, remove its units and nftables table.
 
-`menagerie.internal` identifies GTR6 until GTR6 joins. After the GTR6 agent-mode PR has deployed, verify takeover and the removal of GTR6's Caddy label. Ensure the controller's Pocket ID client allows `https://menagerie.internal/auth/callback`, then merge the controller rename PR changing `menagerie_controller_name` to `menagerie.internal`. Verify sign-in there before retiring the bootstrap callback. The agents keep the same private SSH address and pinned fingerprint. Keep the original GTR6 and tinomen-dev callbacks available through their standalone rollback windows and retain any callback used by the controller. To return the canonical name to GTR6, restore the bootstrap callback and deploy the controller rename revert before restoring GTR6's Caddy label.
+For a cutover from GTR6, verify its takeover and the removal of its Caddy label before assigning `menagerie.internal` to the controller. Pocket ID must allow `https://menagerie.internal/auth/callback`. Apply checks the controller's new HTTPS route, the redirect from its bootstrap address, and the callback in the sign-in request. Verify a full sign-in at `menagerie.internal`. Keep the bootstrap callback available through the controller rollback window and retain the standalone callbacks through the host rollback windows. To return `menagerie.internal` to GTR6, revert the controller address change and verify the bootstrap address before restoring GTR6's Caddy label.
 
 ## Back up the controller
 

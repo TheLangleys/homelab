@@ -501,9 +501,7 @@ Reserve `192.168.0.45` for `wtr-pro` and the following addresses for workspace h
 client IDs are installation identifiers, in OpenBao. Groups the services check: `ssh_users` (SSH certificates),
 `xolotl_admins` (Xolotl's admin UI), `grafana_admins` and `grafana_editors` (Grafana's Admin and Editor roles).
 
-The Menagerie controller uses a public PKCE client that allows `https://menagerie-controller.internal/auth/callback`. It can share the existing Menagerie client. Keep the existing callbacks through the standalone rollback windows. [Controller sign-in prerequisites](menagerie-controller.md#prepare-the-controller)
-
-For the standalone Menagerie controller, configure a public PKCE client with the bootstrap callback `https://menagerie-controller.internal/auth/callback` before activation. [Controller identity setup](menagerie-controller.md#prepare-the-controller)
+The Menagerie controller uses a public PKCE client with callback `https://menagerie.internal/auth/callback`. Keep `https://menagerie-controller.internal/auth/callback` available for controller rollback and retain the previous standalone callbacks through the host rollback windows. [Controller sign-in prerequisites](menagerie-controller.md#prepare-the-controller)
 
 The Grafana client: callback URL `https://grafana.internal/login/generic_oauth`, PKCE on, and its allowed groups are
 the people who may sign in (as Viewers, unless in a Grafana group). `scripts/openbao/grafana.fish` stores its ID and
