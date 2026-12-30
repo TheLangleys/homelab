@@ -1,7 +1,10 @@
 ---
 kynes_dir: /opt/docker/kynes
 kynes_data: /srv/kynes
-kynes_image: ghcr.io/wyrd-company/kynes:0.1.4@sha256:ae2dbbc966d1e80be9f883250a246fd3251dc06d6a919b2dd51ecede1a318d65
+# Copies of Kynes's state, made before its image changes (tasks/backup.yml). The newest are kept.
+kynes_backup_dir: /srv/kynes-backups
+kynes_backup_keep: 3
+kynes_image: ghcr.io/wyrd-company/kynes:0.3.0@sha256:85fe7ae19299c0d99f60bd2f7032fa6ea4b4b07f8c220f1799567d551048fc88
 kynes_name: kynes.internal
 kynes_oidc_issuer: https://pocketid.internal
 
