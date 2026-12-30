@@ -350,7 +350,7 @@ Before merging a Kynes upgrade that triggers Apply, pause token signing, voucher
 
 ### Check the service
 
-The `/healthz` endpoint checks SQLite and OpenBao. Docker probes it inside the container, and Ansible checks it through Caddy after starting Compose. Caddy continues to route public token verification requests if the OpenBao check fails. From a workspace, check `curl -fsS https://kynes.internal/healthz` for `{"status":"ok"}`. Sign in, confirm the operator handle, and issue a token. Set `KYNES_SERVICE_URL=https://kynes.internal` for the workspace CLI and verify the token. After restarting the container, confirm that the token remains in the live list and that Kynes can still sign as the same operator.
+The `/healthz` endpoint checks SQLite and OpenBao. Docker probes it inside the container, and Ansible checks it through Caddy after starting Compose. Caddy continues to route public token verification requests if the OpenBao check fails. From a workspace, check `curl -fsS https://kynes.internal/healthz` for `{"status":"ok"}`. Sign in and confirm the operator handle. Set `KYNES_SERVICE_URL=https://kynes.internal` for the workspace CLI and verify a token signed before the upgrade. Once you have decided to keep the upgrade, issue a token and verify it: after a rollback it would stay valid with no way to revoke it. After restarting the container, confirm that the token remains in the live list and that Kynes can still sign as the same operator.
 
 ## Kiroshi
 
