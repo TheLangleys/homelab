@@ -125,6 +125,8 @@ trowel_github_orgs:
 deck_bots:
   - name: dev-notif
     token: {path: deck/bots/dev-notif, field: token}
+  - name: langleybot
+    token: {path: deck/bots/LangleyBot, field: token}
   - name: mmenm
     token: {path: deck/bots/mmenM, field: token}
   - name: wyrdbot
@@ -156,6 +158,14 @@ deck_keys:
         channels:
           - "1574078950936944660"
           - "1574078925137772647"
+  - name: homelab
+    public_key: ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIB6kFKO1cC2PoMKFKkySQGlIqb8jwa6fgaDB4/wV74vD deck:deck-homelab
+    grants:
+      - bot: langleybot
+        server: "781653017183125505"
+        channels:
+          - "1574078530269093998" # text
+          - "1574078570165313587" # forum
   - name: intentional
     public_key: ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIE9zWi/2ABKMekxm/meRpUU8YyVwV+j7HiWkxpB8f6aC deck:deck-intentional
     grants:
