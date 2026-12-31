@@ -56,6 +56,9 @@ clickhouse_backup_at: "*-*-* 02:30"
 # Xolotl's tables (database xolotl), loaded from NATS stream XOLOTL through consumer clickhouse, as NATS user
 # clickhouse (its .creds in OpenBao at homelab/nats/clickhouse). Off when false.
 clickhouse_xolotl: false
+
+# OpenSSH public line for the conversation reader. Empty disables store provisioning. Requires clickhouse_xolotl.
+clickhouse_conversations_reader_key: ""
 clickhouse_nats_url: nats.internal:4222
 # The NATS CLI as user admin, with role nats's credentials on the same host, to pause consumer clickhouse while
 # Xolotl's tables change. The image is role nats's nats_box_version.

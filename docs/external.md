@@ -29,7 +29,8 @@ homelab's data live.
 | --- | --- | --- |
 | root | `homelab-ansible` | Read `wyrwood/kv/data/homelab/*`; issue from `wyrwood/pki_services/issue/homelab-services` and `wyrwood/pki_services/issue/edge-workspace-client`. Given to the operator's OIDC identity, for workstation runs |
 | root | `ssh-user` | Sign SSH user certificates. Given with the OIDC login |
-| `wyrwood` | `homelab-runner` | The Actions runner's binding; includes issuing from `pki_services/issue/homelab-services` and `pki_services/issue/edge-workspace-client` |
+| `wyrwood` | `homelab-runner` | The Actions runner's binding; includes issuing from `pki_services/issue/homelab-services` and `pki_services/issue/edge-workspace-client`, and reading `kv/data/homelab/clickhouse/conversations_writer` |
+| `wyrwood` | `conversation-store-writer` | Read `kv/data/homelab/clickhouse/conversations_writer`; selected only for Kaizen in Menagerie |
 | `wyrwood` | `xolotl-forward-proxy` | Update `pki_xolotl_proxy/sign/xolotl-forward-proxy`, with `allowed_parameters` limited to `csr` and `common_name`. Attached to AppRole `xolotl` beside its own policy `xolotl` (`xolotl-proxy-pki.fish`) |
 | `wyrwood` | Wyrwood policy `homelab-agent` | Read `transit/keys/homelab-agent` and update `transit/sign/homelab-agent`; offers the `homelab-agent` SSH identity. Selected per workspace in Menagerie |
 
@@ -46,6 +47,7 @@ Policies in `wyrwood` that Wyrwood bindings use are edited in Wyrwood's interfac
 | `homelab/b2/menagerie-controller` | `bucket`, `key_id`, `application_key`, `age_recipient` (public recipient) | [Menagerie controller daily backup](menagerie-controller.md#back-up-the-controller) |
 | `homelab/deck/host` | `private_key`: Deck's SSH host key (`deck-bootstrap.fish`) | Deck, through Wyrwood |
 | `homelab/clickhouse/<user>` | `password` | `clickhouse`, `otel_gateway` (`otel`), `grafana` (`reader`) |
+| `homelab/clickhouse/conversations_writer` | `password` | `clickhouse` (provisions the writer), Kaizen workspace (writes the conversation store) |
 | `homelab/clickhouse/ssh-host` | `private_key`: ClickHouse's OpenSSH Ed25519 host key (`clickhouse-ssh-host.fish`) | `clickhouse`, when a user has `ssh_public_key` |
 | `homelab/edge` | `opnsense_api_key`, `opnsense_api_secret`, `pihole_password`, `cloudflared_<tunnel>_token` | `edge` |
 | `homelab/edge-workspace-auth` | `client_id`, `client_secret`, `caddy_auth_jwt_key` | `edge` |
@@ -123,6 +125,8 @@ Menagerie manages the GTR6 workspace policies through its **Policies** screen. T
 Each RK1 uses its own Wyrwood service policy and same-named Ed25519 Transit signer from the table. The service policy provides `wyrd-automation` signing and read access to `kv/data/xolotl/keys/devcontainer-provisioner/menagerie`. Approve each signer for Read and Bind on its own RK1 and the workspace policies it applies. A fresh board's service binding can use the Wyrwood agent's existing primary group. Menagerie adds the binding's group when starting its services as the workspace root's owner. Ansible adds the `workspaces` group (GID 1000) to the Wyrwood agent for workspace containers, initializes an empty host-local vault at `/workspaces/.shared/mnemonic-vaults/wyrd-company`, creates the shared caches, and generates the Workspace browser seccomp profile for the installed Docker Engine version.
 
 See the [Menagerie enrollment plan](menagerie-controller.md#stage-the-joins) for the GTR6 policy baseline and the differences on tinomen-dev. Check live grants and selections before each join.
+
+In Menagerie, add `conversation-store-writer` as an optional policy and select it only for the Kaizen workspace.
 
 When these settings change: saving a newly required policy adds it to each stored selection, and queues an apply job
 for each changed workspace whose folder exists. The save alone does not show that Wyrwood changed, so check each row
