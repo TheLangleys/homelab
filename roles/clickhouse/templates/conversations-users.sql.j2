@@ -1,0 +1,13 @@
+-- These users live in SQL access storage so the store schema can grant access to them.
+-- Start new users with no login, then converge authentication and limits on every apply.
+CREATE USER IF NOT EXISTS conversations_writer IDENTIFIED WITH no_password HOST NONE;
+ALTER USER conversations_writer
+IDENTIFIED WITH sha256_hash BY '{{ clickhouse_conversations_writer_password | hash('sha256') }}'
+HOST ANY SETTINGS max_memory_usage_for_user = 4294967296 CONST;
+
+{% set key_type, key_blob = clickhouse_conversations_reader_key.split()[:2] %}
+CREATE USER IF NOT EXISTS conversations_reader IDENTIFIED WITH no_password HOST NONE;
+ALTER USER conversations_reader
+IDENTIFIED WITH ssh_key BY KEY '{{ key_blob }}' TYPE '{{ key_type }}'
+HOST ANY SETTINGS max_memory_usage = 1073741824 CONST,
+    max_memory_usage_for_user = 4294967296 CONST;

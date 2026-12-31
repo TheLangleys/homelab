@@ -73,7 +73,7 @@ clickhouse_users:
       - GRANT SELECT ON otel.*
       - GRANT SELECT ON xolotl.*
   - name: ssh_reader
-    ssh_public_key: ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGzqK+Yyd9OJOuXZbh1ZIwfYuSdGJANnR47uUXcFVWzB clickhouse-read
+    ssh_public_key: &clickhouse_read_key ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGzqK+Yyd9OJOuXZbh1ZIwfYuSdGJANnR47uUXcFVWzB clickhouse-read
     profile: readonly
     grants:
       - GRANT SELECT ON otel.*
@@ -95,6 +95,8 @@ clickhouse_b2_endpoint: https://s3.us-west-004.backblazeb2.com
 
 # Xolotl's tables, loaded from NATS stream XOLOTL. No TTL: kept until decided otherwise.
 clickhouse_xolotl: true
+
+clickhouse_conversations_reader_key: *clickhouse_read_key
 
 # ntfy (role ntfy), through the wyrd Cloudflare tunnel. Users: an admin, homelab and workspaces; their hashes and
 # tokens are in OpenBao at homelab/ntfy. The tokens publish only to their own topic.
