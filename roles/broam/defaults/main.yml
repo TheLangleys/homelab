@@ -1,0 +1,24 @@
+---
+broam_dir: /opt/docker/broam
+broam_data: /srv/broam
+# Copies of Broam's state, made before its image changes (tasks/backup.yml). The newest are kept.
+broam_backup_dir: /srv/broam-backups
+broam_backup_keep: 3
+broam_image: ghcr.io/wyrd-company/broam:0.1.0@sha256:a06dbb3eaa4574e2a2d4a469f391479366b39aa87cedfe83f8a7a565d5928c94
+broam_name: broam.internal
+
+# Broam has no sign-in of its own, so Caddy answers these client addresses alone. Containers on a host reach Caddy
+# from the host's address.
+broam_clients: []
+
+broam_xolotl_url: https://xolotl.internal
+broam_kiroshi_url: https://kiroshi.lan
+broam_nats_url: tls://nats.internal:4222
+
+broam_uid: 10001
+broam_socket_gid: 1509
+broam_wyrwood_dir: /run/wyrwood/containers/broam
+broam_vault_mount: kv
+# Where Xolotl keeps the key of client broam under policy budget.
+broam_xolotl_key_path: xolotl/keys/budget/broam
+broam_nats_creds_path: homelab/nats/broam

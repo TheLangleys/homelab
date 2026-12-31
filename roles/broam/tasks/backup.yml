@@ -1,0 +1,24 @@
+---
+- name: Create the backup directory
+  ansible.builtin.file:
+    path: "{{ broam_backup_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+
+# The script is role wyrd's. It stops the container, so the SQLite state is consistent, and starts it again.
+- name: Stop Broam, back up its state and start it again
+  ansible.builtin.script:
+    cmd: >-
+      {{ (role_path ~ '/../wyrd/files/backup-state.sh') | quote }}
+      {{ broam_data | quote }}
+      {{ broam_backup_dir | quote }}
+      {{ broam_image | regex_search('(?<=:)[^:@/]+(?=@)') | quote }}
+      {{ broam_backup_keep }}
+      {{ ('broam' if broam_container.exists and broam_container.container.State.Running else '') | quote }}
+  register: broam_backup
+
+- name: Report the Broam backup
+  ansible.builtin.debug:
+    msg: "Broam state backed up to {{ broam_backup.stdout | trim }}"

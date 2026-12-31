@@ -60,7 +60,7 @@ Policies in `wyrwood` that Wyrwood bindings use are edited in Wyrwood's interfac
 | `homelab/menagerie/controller` | `oidc_client_id` | [Standalone Menagerie controller](menagerie-controller.md) |
 | `homelab/nats/nsc` | `tgz`: the nsc stores and keys (operator, accounts, users) | `nats-user.fish` |
 | `homelab/nats/server` | `resolver`: operator and account JWTs | `nats` |
-| `homelab/nats/<user>` | `creds` | `nats` (`admin`), `clickhouse` (`clickhouse`), Trowel (`trowel`), Deck (`deck`), and Gelato (`gelato`), through Wyrwood |
+| `homelab/nats/<user>` | `creds` | `nats` (`admin`), `clickhouse` (`clickhouse`), Trowel (`trowel`), Deck (`deck`), Gelato (`gelato`), and Broam (`broam`), through Wyrwood |
 | `homelab/ntfy` | `auth_users`, `auth_tokens` | ntfy's sidecar, through Wyrwood |
 | `homelab/ntfy/<admin>` | `password` | the ntfy admin, for the ntfy apps |
 | `homelab/ntfy/homelab` | `token` | publishers of topic `homelab` |
@@ -70,6 +70,7 @@ Policies in `wyrwood` that Wyrwood bindings use are edited in Wyrwood's interfac
 | `homelab/trowel/github/<owner>` | `webhook_secret` | Trowel, through Wyrwood |
 | `homelab/wyrd` | `wyrwood_role_id`, `wyrwood_client_id`, `xolotl_client_id` | `wyrd` |
 | `deck/bots/<bot>` | `token`: the Discord bot's token, stored by hand (`WyrdBot` for `wyrdbot`, `mmenM` for `mmenm`, `LangleyBot` for `langleybot`, and `dev-notif`) | Deck, through Wyrwood |
+| `xolotl/keys/budget/broam` | `api_key`: Broam's Xolotl client key, written by Xolotl when an administrator issues it | Broam, through Wyrwood |
 | `xolotl/nats` | `creds` | Xolotl, which reads its own `xolotl/` prefix |
 | `workspace/ntfy` | `topic`, `url`, `token` | the workspaces' Dagu |
 | `workspace/seek` | `token`: the workspaces' Seek client token, also an entry in `homelab/seek` `SEEK_SERVER_TOKEN` | the workspaces, through Wyrwood (policy `workspace`) |
@@ -112,8 +113,9 @@ Controller `wyrwood.internal` (docker-infra); an agent on every Docker host. [Up
 | wtr-pro | compose `kynes/kynes`, directory `kynes` | `kynes`: read its service secret and create and read operator keys | 1506 `kynes` |
 | wtr-pro | compose `kiroshi/kiroshi`, directory `kiroshi` | `kiroshi`: read its service secret; create, update, read and delete the credentials under `kiroshi/` | 1507 `kiroshi` |
 | wtr-pro | compose `gelato/gelato`, directory `gelato` | `gelato`: read `kv/data/homelab/nats/gelato` | 1508 `gelato` |
+| wtr-pro | compose `broam/broam`, directory `broam` | `broam`: read `kv/data/xolotl/keys/budget/broam` and `kv/data/homelab/nats/broam` | 1509 `broam` |
 
-Access groups 1502 through 1508 are created by role `wyrwood_agent` (`wyrwood_access_groups`); on gtr6 the agent was
+Access groups 1502 through 1509 are created by role `wyrwood_agent` (`wyrwood_access_groups`); on gtr6 the agent was
 added to `workspaces` by hand.
 
 Menagerie manages the GTR6 workspace policies through its **Policies** screen. The next workspace apply, start, or rebuild replaces edits made directly in Wyrwood. The operator key is `menagerie-gtr6-3`, offered as `menagerie-operator-3`. Use the live Wyrwood grant to verify which policies it can list and bind and which bindings it can see.
@@ -249,10 +251,11 @@ user JWT:
 | `trowel` | `github.>` | `_INBOX.>` |
 | `deck` | `deck.>`, `$KV.deck-threads.>`, `$JS.FC.>`, `$JS.API.INFO`, and the JetStream API of stream `DECK` and bucket `deck-threads` only (`deck-bootstrap.fish` lists them) | `_INBOX.>`, `$KV.deck-threads.>` |
 | `gelato` | `gelato.events.>`, `_INBOX.>` | `gelato.admin.repo.*` |
+| `broam` | `broam.>`, `$JS.API.INFO`, `$JS.API.STREAM.INFO.BROAM` | `_INBOX.>` |
 
 To widen a user, `nats-user.fish <user> --update --pub ... --sub ...` adds subjects to its allow lists and issues a
 new JWT for the same key, written to `homelab/nats/<user>`. The service then needs it: Deck and Trowel read it at
-start (restart them); Gelato reads it on each NATS connection and Git hook push (reconnect or restart it); ClickHouse gets a copy at Apply (Apply). Xolotl doesn't read `homelab/nats/xolotl` but its own
+start (restart them); Broam reads it on each NATS connection; Gelato reads it on each NATS connection and Git hook push (reconnect or restart it); ClickHouse gets a copy at Apply (Apply). Xolotl doesn't read `homelab/nats/xolotl` but its own
 `xolotl/nats`, so copy the new creds there and restart it. It only adds, and it refuses a direction with no allow
 list (`admin` and `workspace`), where adding would restrict the user. Removing a subject means revoking the old JWT
 (`nsc revocations`).
@@ -405,6 +408,40 @@ path "kv/data/homelab/nats/gelato" {
 ```
 
 Docker probes `http://127.0.0.1:23233/metrics` inside the container, and Compose waits for the container to become healthy after starting (Gelato opens its stats listener only after loading OpenBao's SSH CA public key and connecting to `tls://nats.internal:4222` with the `.creds` read through Wyrwood). After deployment, check `docker logs gelato` on `wtr-pro` for `trusted SSH CA public keys changed` and `Starting NATS admin server`, sign a test admin certificate from `wyrwood/ssh`, and verify SSH sign-in (`ssh -p 23231 gelato.internal info`) and a repository push so the Git hook's Wyrwood/NATS TLS path is exercised end to end.
+
+## Broam
+
+[Broam](https://wyrd.foo/docs/broam/) divides the weekly limits of the AI subscriptions into budgets and holds work whose budget is used up. It runs on `wtr-pro.internal` behind Caddy at `https://broam.internal`. Role `broam` manages its Compose project under `/opt/docker/broam` and mounts `/srv/broam` as `/data` (owned `10001:10001`, mode `0700`) for its SQLite databases. Budgets, workspaces and people are data there, set on the Budget page of T3 Code Desktop and not in this repository.
+
+Broam has no sign-in: it takes changes only from calls that Kiroshi signs, and questions only with a workspace's token. A new workspace joins with the hash of its Xolotl client key and a T3 Code pairing code. So Caddy answers only the addresses in `broam_clients`: the workspace hosts and `wtr-pro`, where Kiroshi's Controller runs. It gives 403 to every other address. Containers on the `homelab` overlay can also reach Broam directly, over HTTP on port 8420, as they can every service there. Give a new workspace host its address in `menagerie_controller_agent_hosts`, which `broam_clients` follows.
+
+1. In Xolotl, as an administrator, open **Policies**, **New policy**: name `budget`, clear `proxy`, select `budget`. Then open **Client keys** and issue a key for policy `budget`, client name `broam`. Xolotl stores it at `kv/xolotl/keys/budget/broam` (namespace `wyrwood`) and does not show it.
+2. Issue NATS user `broam`, which the script stores at `kv/homelab/nats/broam`: `fish scripts/openbao/nats-user.fish broam --pub 'broam.>,$JS.API.INFO,$JS.API.STREAM.INFO.BROAM' --sub '_INBOX.>'`. Role `nats` creates stream `BROAM` with its limits, so Broam needs no right to create it.
+3. Create the `broam` Wyrwood policy with the HCL below.
+4. Merge the Ansible change and let the Apply workflow create stream `BROAM` and the `broam` access group (1509) on `wtr-pro`. Until the Wyrwood socket exists, role `broam` reports the missing binding and deploys nothing.
+5. Bind compose `broam/broam` (directory `broam`) on `wtr-pro` with policy `broam` and access group 1509. Once the binding and both secrets are in place, run Apply from `main` with **Preview only** cleared.
+
+```hcl
+path "kv/data/xolotl/keys/budget/broam" {
+  capabilities = ["read"]
+}
+path "kv/data/homelab/nats/broam" {
+  capabilities = ["read"]
+}
+```
+
+`/healthz` says only that Broam's HTTP server runs. After it starts the container, Apply also waits until Broam's log confirms Kiroshi and Xolotl. For the rest, read the log on `wtr-pro` with `sudo docker logs broam`: `✓ Limits` shows that it reads the use of each provider, once Xolotl has a reading for it, and `✓ Events` that it can publish to NATS. Lines with `✗` say what is wrong. The log shows how much of each account is used, so do not copy it into a public place.
+
+To turn Broam off, run `sudo docker stop broam` on `wtr-pro`. Within 15 seconds Xolotl lets go of every conversation that was on hold, and nothing new is held. The next Apply starts it again. To keep it off, take `wtr-pro.internal` out of the `broam` group in [`inventory/hosts.yml`](../inventory/hosts.yml), then run `sudo docker compose --project-directory /opt/docker/broam down`. `/srv/broam` stays. To remove Broam for good, also revoke the key `budget/broam` in Xolotl and remove the Wyrwood binding.
+
+Before Apply changes the image, it stops the container, archives `/srv/broam` into `/srv/broam-backups` (root only, the three newest kept) and starts the old container again. The archives are on the same disk as the state, so they cover a bad upgrade and not a lost disk. An earlier Broam refuses a database that a later one changed. To go back, on `wtr-pro` stop the container and restore the archive the Apply log names (`Broam state backed up to ...`), then merge a revert of the upgrade, with nothing merged in between: any Apply before the revert starts the newer version again. What people set since the upgrade is lost, and Broam measures the current week again from Xolotl.
+
+```sh
+sudo docker stop broam
+sudo mv /srv/broam /srv/broam.failed
+sudo mkdir /srv/broam
+sudo tar --extract --gzip --acls --xattrs --numeric-owner --file /srv/broam-backups/<archive> --directory /srv/broam
+```
 
 ## Seek
 
