@@ -98,3 +98,14 @@
     state: present
     # Recreate when mounted configuration or certificate files change.
     recreate: "{{ 'always' if wyrd_files is changed or (service_cert_renewed | default(false)) else 'auto' }}"
+
+- name: Wait until Xolotl is ready over HTTPS
+  ansible.builtin.uri:
+    url: https://xolotl.internal/readyz
+    use_proxy: false
+    timeout: 5
+  register: wyrd_xolotl_ready
+  until: wyrd_xolotl_ready.status == 200
+  retries: 12
+  delay: 5
+  when: not ansible_check_mode
