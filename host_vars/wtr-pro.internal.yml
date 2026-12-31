@@ -28,7 +28,7 @@ accounts_services:
 # NATS users (role nats) are user JWTs, each with its permissions, issued outside Ansible: admin, workspace,
 # xolotl (publishes xolotl.exchanges.>), clickhouse (consumes XOLOTL), trowel (publishes github.>), deck (its own
 # stream DECK and bucket deck-threads), gelato (subscribes gelato.admin.repo.*, publishes gelato.events.> and
-# _INBOX.>). Their .creds are in OpenBao at homelab/nats/<user>.
+# _INBOX.>), broam (publishes broam.>). Their .creds are in OpenBao at homelab/nats/<user>.
 
 # Xolotl's exchanges, with request and response bodies (50-150 KB a row), wait here until ClickHouse loads them.
 nats_streams:
@@ -43,6 +43,13 @@ nats_streams:
     max_age_days: 30
     max_gib: 10
     max_msg_mib: 8
+  # Broam's gate events, small JSON messages. Declared here so that they have limits and Broam needs no right to create
+  # a stream.
+  BROAM:
+    subjects: ["broam.>"]
+    max_age_days: 30
+    max_gib: 1
+    max_msg_mib: 1
 nats_consumers:
   - { stream: XOLOTL, name: clickhouse }
 
@@ -113,6 +120,12 @@ wyrwood_access_groups:
     gid: 1507
   - name: gelato
     gid: 1508
+  - name: broam
+    gid: 1509
+
+# Who may reach https://broam.internal (role broam): the workspaces, from the hosts that run them, and Kiroshi's
+# Controller, from this host.
+broam_clients: "{{ menagerie_controller_agent_hosts.values() | list + [menagerie_controller_bind_address] }}"
 
 # One GitHub webhook each, at https://hooks.wyrd.team/github/<name>, with its own secret.
 trowel_github_orgs:

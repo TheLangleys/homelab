@@ -1,0 +1,40 @@
+# Managed by Ansible (homelab repo, role broam).
+services:
+  broam:
+    image: {{ broam_image }}
+    container_name: broam
+    restart: unless-stopped
+    # Wyrwood checks the numeric container user and the socket's access group.
+    user: "{{ broam_uid }}:{{ broam_uid }}"
+    group_add:
+      - "{{ broam_socket_gid }}"
+    labels:
+      # Broam loads config.yml at startup. Recreate the container when it changes.
+      foo.wyrd.broam-config: "{{ lookup('ansible.builtin.template', 'config.yml.j2') | hash('sha256') }}"
+      caddy: {{ broam_name }}
+      caddy.import: openbao_tls
+      caddy.@outside.not: remote_ip {{ broam_clients | join(' ') }}
+      caddy.respond: "@outside 403"
+      caddy.reverse_proxy: "{{ '{{' }}upstreams 8420{{ '}}' }}"
+    volumes:
+      # A directory, not the file: Ansible replaces the file, and a file mount would keep the old one.
+      - ./config:/etc/broam:ro
+      - /usr/local/share/ca-certificates/homelab-root.crt:/etc/ssl/certs/homelab-root.crt:ro
+      - type: bind
+        source: {{ broam_data }}
+        target: /data
+        bind: { create_host_path: false }
+      - type: bind
+        source: {{ broam_wyrwood_dir }}
+        target: /run/wyrwood
+        bind: { create_host_path: false }
+    # Wyrwood's default contract checks for both variables.
+    environment:
+      SSH_AUTH_SOCK: /run/wyrwood/ssh-agent.sock
+      VAULT_ADDR: unix:///run/wyrwood/vault.sock
+    networks:
+      - homelab
+
+networks:
+  homelab:
+    external: true

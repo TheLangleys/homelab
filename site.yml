@@ -160,6 +160,14 @@
   roles:
     - gelato
 
+# After Kiroshi, whose signing key Broam reads when it starts.
+- name: Broam
+  hosts: broam:&managed
+  become: true
+  tags: broam
+  roles:
+    - broam
+
 # After the gateway, which the agents send to.
 - name: OpenTelemetry agent
   hosts: docker:&managed

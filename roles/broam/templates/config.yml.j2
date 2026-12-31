@@ -1,0 +1,23 @@
+# Managed by Ansible (homelab repo, role broam). Holds no secrets: Broam reads them through Wyrwood.
+xolotl:
+  url: {{ broam_xolotl_url }}
+  key:
+    vault:
+      mount: {{ broam_vault_mount }}
+      path: {{ broam_xolotl_key_path }}
+      key: api_key
+kiroshi:
+  url: {{ broam_kiroshi_url }}
+nats:
+  url: {{ broam_nats_url }}
+  credentials:
+    vault:
+      mount: {{ broam_vault_mount }}
+      path: {{ broam_nats_creds_path }}
+      key: creds
+ca-file: /etc/ssl/certs/homelab-root.crt
+vault:
+  # The Wyrwood socket supplies the login and the namespace.
+  address: unix:///run/wyrwood/vault.sock
+  auth:
+    mode: none
