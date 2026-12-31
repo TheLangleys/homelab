@@ -14,6 +14,10 @@ workstation_address: 192.168.0.214
 # manager on docker-infra pings this node's socket proxy over the overlay, and it restarts without ESP.
 workstation_swarm_peers:
   - { address: 192.168.0.10, esp: true }  # docker-infra
+  - { address: 192.168.0.71 }  # 1-rk1
+  - { address: 192.168.0.72 }  # 2-rk1
+  - { address: 192.168.0.73 }  # 3-rk1
+  - { address: 192.168.0.74 }  # 4-rk1
   - { address: 192.168.0.75 }  # gtr6
   - { address: 192.168.0.65 }  # m1-1295
   - { address: 192.168.0.40 }  # rp4
