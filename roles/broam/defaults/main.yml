@@ -4,7 +4,7 @@ broam_data: /srv/broam
 # Copies of Broam's state, made before its image changes (tasks/backup.yml). The newest are kept.
 broam_backup_dir: /srv/broam-backups
 broam_backup_keep: 3
-broam_image: ghcr.io/wyrd-company/broam:0.1.1@sha256:5c87eb2ed14650c9c8ea6342c45abcd906ed4ea426fb49a225da19eefe0bd7cd
+broam_image: ghcr.io/wyrd-company/broam:0.1.3@sha256:b43c5366b671a27b57c866478f441b240c1703a1227942cedf94089a6b9708b4
 broam_name: broam.internal
 
 # Broam has no sign-in of its own, so Caddy answers these client addresses alone. Containers on a host reach Caddy
