@@ -94,6 +94,25 @@ with `--renew`, and Apply.
 
 The HTTPS listener is available to containers on the `homelab` overlay at `https://xolotl-proxy.internal:8318`. Apply checks its `pki_services` listener certificate daily and renews it with ten days left.
 
+## Xolotl client on workstations
+
+Coding agents that run on a workstation itself, such as those T3 Code starts on `tinomen-dev`, use Xolotl through the container of role `xolotl_client`. Wyrwood serves only containers, and the forward proxy listens only on the `homelab` overlay. The container reads the workstation's Xolotl client key through Wyrwood each time it is needed, and keeps no copy.
+
+| Client | Setting |
+| --- | --- |
+| Claude Code, Codex | Key helper `docker exec xolotl-client xolotl-api-key`, with base URL `https://xolotl.internal/claude` or `https://xolotl.internal/codex/v1` |
+| Antigravity | `HTTPS_PROXY=http://127.0.0.1:18318` |
+
+Any process on the workstation can use the bridge on port 18318 without a login, and any member of its `docker` group can read the key.
+
+Apply cannot do these steps, because Xolotl and Wyrwood take them only from a signed-in operator:
+
+1. In Xolotl, open **Client keys** and issue a key for policy `devcontainer`, client name `tinomen-dev`. The policy needs the `proxy` and `egress` scopes. Xolotl stores the key at `kv/xolotl/keys/devcontainer/tinomen-dev` (namespace `wyrwood`).
+2. In Wyrwood, bind compose `xolotl-client/xolotl-client` (directory `xolotl-client`) on `tinomen-dev` with policy `xolotl-client-key`, value `xolotl_key_name: tinomen-dev` and access group 1000. Until the socket exists, role `xolotl_client` reports the missing binding and deploys nothing.
+3. Run Apply from `main` with **Preview only** cleared.
+
+To check it, run `docker exec xolotl-client xolotl-api-key --check` on the workstation. It prints nothing when the key can be read.
+
 ## Wyrwood
 
 Controller `wyrwood.internal` (docker-infra); an agent on every Docker host. [Upgrade Wyrwood](wyrwood-upgrade.md) covers moving them to a new version. Bindings, as the agents report them:
@@ -108,6 +127,7 @@ Controller `wyrwood.internal` (docker-infra); an agent on every Docker host. [Up
 | 3-rk1 | compose `menagerie/menagerie`, directory `menagerie` | `menagerie-rk3` | 981 `wyrwood` |
 | 4-rk1 | compose `menagerie/menagerie`, directory `menagerie` | `menagerie-rk4` | 1000 `workspaces` |
 | ser6-max | compose `hermes/hermes` | `hermes-agent` | |
+| tinomen-dev | compose `xolotl-client/xolotl-client`, directory `xolotl-client` | `xolotl-client-key` with value `xolotl_key_name: tinomen-dev` | 1000 `tinomen` |
 | wtr-pro | compose `ntfy/secrets`, directory `ntfy-secrets` | `ntfy`: read `kv/data/homelab/ntfy` | |
 | wtr-pro | compose `trowel/trowel`, directory `trowel` | `trowel`: read `kv/data/homelab/nats/trowel` and `kv/data/homelab/trowel/github/*` | 1503 `trowel` |
 | wtr-pro | compose `deck/deck`, directory `deck` | `deck`: read `kv/data/homelab/deck/host`, `kv/data/homelab/nats/deck` and `kv/data/deck/bots/*` | 1504 `deck` |

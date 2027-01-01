@@ -28,6 +28,7 @@ The initial inventory comes from the Ansible configuration and read-only checks 
 | `ser6-max` | PostgreSQL 18 and pgvector. Arcane runs Hermes with the `latest` tag. An OtterWiki project definition uses tag `2` and had no container at inventory time. |
 | `m1-1295` | Arcane runs Dashy with the `latest` tag. |
 | `gtr6` | Menagerie server, its [job runner image](../roles/menagerie/defaults/main.yml), the [registered Workspace template](external.md#wyrwood), and the host's `dcb` and `toha` packages. The 11 running devcontainers have their own base images, Features, toolchains, and packages. Track T3 Code Server, Dagu, coding-agent CLIs, language runtimes, package managers, workspace Ansible, dotfiles, skills, and shared workflows where installed. |
+| `tinomen-dev` | The [Xolotl client](external.md#xolotl-client-on-workstations)'s [Python image](../roles/xolotl_client/defaults/main.yml). |
 
 ## Deployment, access, and recovery
 

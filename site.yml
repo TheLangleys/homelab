@@ -243,6 +243,10 @@
       ansible.builtin.import_role:
         name: docker_agent
 
+    - name: Deploy the Xolotl client for the workstation's own coding agents
+      ansible.builtin.import_role:
+        name: xolotl_client
+
 # Tagged so the runner can skip itself; apply it from a workstation.
 - name: Actions runner
   hosts: runners:&managed

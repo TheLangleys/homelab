@@ -1,0 +1,56 @@
+---
+- name: Check for the Xolotl client's Wyrwood socket
+  ansible.builtin.stat:
+    path: "{{ xolotl_client_wyrwood_dir }}/vault.sock"
+  register: xolotl_client_binding
+
+- name: Report the missing Xolotl client Wyrwood binding
+  ansible.builtin.debug:
+    msg: >-
+      Bind compose xolotl-client/xolotl-client (directory xolotl-client) on agent {{ inventory_hostname_short }} in the
+      Wyrwood UI, with policy xolotl-client-key and access group {{ xolotl_client_gid }}, then apply again.
+  when: not xolotl_client_binding.stat.exists
+
+- name: Deploy the Xolotl client with its Wyrwood binding
+  when: xolotl_client_binding.stat.exists
+  block:
+    - name: Create the Xolotl client directories
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+      loop:
+        - "{{ xolotl_client_dir }}"
+        - "{{ xolotl_client_dir }}/bin"
+      register: xolotl_client_dirs
+
+    - name: Install the bridge and the key command
+      ansible.builtin.copy:
+        src: "{{ item.name }}"
+        dest: "{{ xolotl_client_dir }}/bin/{{ item.name }}"
+        owner: root
+        group: root
+        mode: "{{ item.mode }}"
+      loop:
+        - { name: bridge.py, mode: "0644" }
+        - { name: xolotl-api-key, mode: "0755" }
+
+    - name: Write the Xolotl client Compose file
+      ansible.builtin.template:
+        src: compose.yml.j2
+        dest: "{{ xolotl_client_dir }}/compose.yml"
+        owner: root
+        group: root
+        mode: "0644"
+
+    # Healthy means that the container can read the key.
+    - name: Start the Xolotl client project
+      community.docker.docker_compose_v2:
+        project_src: "{{ xolotl_client_dir }}"
+        state: present
+        wait: true
+        wait_timeout: 60
+      # A preview has only pretended to create the project directory on a first run.
+      when: not (ansible_check_mode and xolotl_client_dirs is changed)

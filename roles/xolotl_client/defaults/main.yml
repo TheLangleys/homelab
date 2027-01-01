@@ -1,0 +1,23 @@
+---
+# Compose project `xolotl-client`: gives the coding agents that run on a workstation itself, outside any container, this
+# host's Xolotl client key and a way to Xolotl's forward proxy. Wyrwood serves containers only, and the forward proxy
+# listens only on the `homelab` overlay, so a small container stands in for the host on both.
+#
+#   Claude Code, Codex   docker exec xolotl-client xolotl-api-key   prints the key, for their key helpers
+#   Antigravity          HTTPS_PROXY=http://127.0.0.1:18318         the bridge adds the key to each connection
+#
+# The key is read through Wyrwood each time it is needed and is never written to disk or logged.
+xolotl_client_dir: /opt/docker/xolotl-client
+xolotl_client_image: python:3.14-alpine@sha256:9d944bbbe74e157fd2489f44c5217fdf29c5edde90a11f1a99626570ae0ce193
+
+# Numeric user and group of the container, and the access group of its Wyrwood binding.
+xolotl_client_uid: 1000
+xolotl_client_gid: 1000
+xolotl_client_wyrwood_dir: /run/wyrwood/containers/xolotl-client
+
+# Where Xolotl keeps this host's client key (mount `kv`, field `api_key`).
+xolotl_client_key_path: "xolotl/keys/devcontainer/{{ inventory_hostname_short }}"
+
+# The bridge, on the host's loopback address only.
+xolotl_client_port: 18318
+xolotl_client_upstream: xolotl-proxy.internal:8318
