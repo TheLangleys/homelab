@@ -33,6 +33,11 @@ old_state() {
     (cd "$old" && find . -type f ! -name '*-shm' -exec sha256sum {} + | sort)
 }
 
+# The version of the tables (SQLite's user_version, in the file's header). The new version changes it at its first start.
+tables_version() {
+    od -An -tx1 -j60 -N4 "$1/broam.db"
+}
+
 if [ -n "$old_container" ]; then
     docker stop --time 30 "$old_container" >/dev/null
     # Replacing the container deletes its log.
@@ -47,11 +52,20 @@ if [ -e "$new/broam.db" ]; then
         exit 1
     fi
     echo "The old state is as it was when it was copied."
+    compare=$([ "$(tables_version "$old")" != "$(tables_version "$new")" ] || echo yes)
 else
     partial=$(mktemp -d "$new.incomplete-XXXXXXXX")
     cp -a "$old/." "$partial/"
     copy=$partial
-    diff -rq -x '*-shm' "$old" "$copy"
+    compare=yes
+fi
+
+# Once the new version has started on the copy, they differ.
+if [ -n "$compare" ]; then
+    if ! diff -rq -x '*-shm' "$old" "$copy"; then
+        echo "$copy is not a whole copy of $old. Move it away to copy again." >&2
+        exit 1
+    fi
     echo "The copy is up to date."
 fi
 
