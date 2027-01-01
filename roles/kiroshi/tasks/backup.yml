@@ -1,4 +1,20 @@
 ---
+# Fail before stopping the service or rotating older backups if the live identity is missing.
+- name: Check the Controller signing key before backup
+  ansible.builtin.stat:
+    path: "{{ kiroshi_data }}/identity/signing-key.pem"
+    get_checksum: false
+    get_mime: false
+  register: kiroshi_key
+
+- name: Require an existing signing key before rotating backups
+  ansible.builtin.assert:
+    that:
+      - kiroshi_key.stat.isreg | default(false)
+      - kiroshi_key.stat.size > 0
+    fail_msg: Refusing to upgrade Kiroshi without a nonempty signing key in {{ kiroshi_data }}/identity.
+    quiet: true
+
 - name: Create the backup directory
   ansible.builtin.file:
     path: "{{ kiroshi_backup_dir }}"
@@ -18,6 +34,23 @@
       {{ kiroshi_backup_keep }}
       {{ ('kiroshi' if kiroshi_container.exists and kiroshi_container.container.State.Running else '') | quote }}
   register: kiroshi_backup
+
+# backup-state.sh already compared the whole archive with the stopped Controller's state.
+- name: Require a nonempty signing key in the verified archive before upgrading
+  ansible.builtin.command:
+    argv:
+      - python3
+      - -c
+      - |
+        import sys
+        import tarfile
+
+        with tarfile.open(sys.argv[1], "r:gz") as archive:
+            key = archive.getmember("./identity/signing-key.pem")
+            if not key.isfile() or key.size == 0:
+                sys.exit("Missing or empty Controller signing key in backup")
+      - "{{ kiroshi_backup.stdout | trim }}"
+  changed_when: false
 
 - name: Report the Controller backup
   ansible.builtin.debug:

@@ -60,19 +60,23 @@
         name: kiroshi
       register: kiroshi_container
 
-    - name: Check for the Controller's state
-      ansible.builtin.stat:
-        path: "{{ kiroshi_data }}/identity"
+    # Only a fresh installation can start without a backup. A missing identity in existing state is an error.
+    - name: Check for existing Controller data before changing the image
+      ansible.builtin.find:
+        paths: "{{ kiroshi_data }}"
+        file_type: any
+        hidden: true
+        recurse: false
       register: kiroshi_state
-
-    # A newer Controller can change its stored state, and only a copy made before it starts goes back. Before the
-    # configuration and compose file are written, so a failed backup leaves the old version on disk too.
-    - name: Back up the Controller's state before its image changes
-      ansible.builtin.include_tasks: backup.yml
       when:
         - not ansible_check_mode
-        - kiroshi_state.stat.exists
         - not kiroshi_container.exists or kiroshi_container.container.Config.Image != kiroshi_image
+
+    - name: Back up the Controller before changing its configuration or image
+      ansible.builtin.include_tasks: backup.yml
+      when:
+        - kiroshi_state is not skipped
+        - kiroshi_container.exists or kiroshi_state.matched > 0 or kiroshi_state.skipped_paths | length > 0
 
     - name: Write and validate the Kiroshi controller configuration
       ansible.builtin.template:
