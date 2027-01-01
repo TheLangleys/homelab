@@ -42,12 +42,12 @@
         path: "{{ broam_data_before }}/broam.db"
       register: broam_state_before
 
-    # Also when a copy is there but Broam runs on the old state, as after going back: then the copy can be old.
-    - name: Note whether Broam still has to move to a copy of its state
+    # Until a container is on the copy, 0.1 can have run since the copy was made, so copy-state.sh checks that.
+    - name: Note whether Broam is not on the copy of its state yet
       ansible.builtin.set_fact:
         broam_moves: >-
-          {{ broam_state_before.stat.exists and (not broam_state.stat.exists or
-             broam_data_before in (broam_container.container.Mounts | default([]) | map(attribute='Source'))) }}
+          {{ broam_state_before.stat.exists and
+             broam_data not in (broam_container.container.Mounts | default([]) | map(attribute='Source')) }}
 
     - name: Copy Broam's state before 0.2 starts on it
       ansible.builtin.include_tasks: copy.yml
@@ -62,7 +62,6 @@
       when:
         - not ansible_check_mode
         - broam_state.stat.exists
-        - not broam_moves | bool
         - not broam_container.exists or broam_container.container.Config.Image != broam_image
 
     - name: Write the Broam configuration
