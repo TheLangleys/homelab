@@ -456,7 +456,9 @@ path "kv/data/homelab/nats/broam" {
 
 `/healthz` says only that Broam's HTTP server runs. After it starts the container, Apply also waits until Broam's log confirms Kiroshi and Xolotl. For the rest, read the log on `wtr-pro` with `sudo docker logs broam`: `✓ Limits` shows that it reads the use of each provider, once Xolotl has a reading for it, and `✓ Events` that it can publish to NATS. Lines with `✗` say what is wrong. The log shows how much of each account is used, so do not copy it into a public place.
 
-After Apply upgrades Broam, bring the hook in each joined workspace and the plugin in the Kiroshi Controller to the same version as the image. Apply only manages the server. Follow the [Broam update guide](https://wyrd.foo/docs/broam/setup#updating-broam) from each workspace and the Controller's Plugins page.
+After Apply upgrades Broam, bring the workspace hooks and the Kiroshi plugin to the same version as the image. For managed workspaces, update `broam_hook_version` in [workspace-ansible](https://github.com/TheLangleys/workspace-ansible/blob/main/docs/broam.md#upgrading-the-hook) and roll it out with a rebuild or `ansible-sync`. For standalone workspaces, follow the [Broam update guide](https://wyrd.foo/docs/broam/setup#updating-broam).
+
+Before updating the plugin from the Controller's **Plugins** page, confirm that Kiroshi runs 0.7.0 or later. The Broam 0.1.3 plugin works with the 0.1.4 server and hook while the Controller upgrade is pending. See the [Broam 0.1.4 release notes](https://github.com/wyrd-company/broam/releases/tag/0.1.4).
 
 To turn Broam off, run `sudo docker stop broam` on `wtr-pro`. Within 15 seconds Xolotl lets go of every conversation that was on hold, and nothing new is held. The next Apply starts it again. To keep it off, take `wtr-pro.internal` out of the `broam` group in [`inventory/hosts.yml`](../inventory/hosts.yml), then run `sudo docker compose --project-directory /opt/docker/broam down`. `/srv/broam` stays. To remove Broam for good, also revoke the key `budget/broam` in Xolotl and remove the Wyrwood binding.
 
