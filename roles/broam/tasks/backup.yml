@@ -7,7 +7,8 @@
     group: root
     mode: "0700"
 
-# The script is role wyrd's. It stops the container, so the SQLite state is consistent, and starts it again.
+# The script is role wyrd's. It stops the container, so the SQLite state is consistent, and starts it again. One that is
+# on the state of Broam 0.1 is stopped already (copy.yml) and stays so.
 - name: Stop Broam, back up its state and start it again
   ansible.builtin.script:
     cmd: >-
@@ -16,7 +17,7 @@
       {{ broam_backup_dir | quote }}
       {{ broam_image | regex_search('(?<=:)[^:@/]+(?=@)') | quote }}
       {{ broam_backup_keep }}
-      {{ ('broam' if broam_container.exists and broam_container.container.State.Running else '') | quote }}
+      {{ ('broam' if broam_container.exists and broam_container.container.State.Running and not broam_moves | bool else '') | quote }}
   register: broam_backup
 
 - name: Report the Broam backup

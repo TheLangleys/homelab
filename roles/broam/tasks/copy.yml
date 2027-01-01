@@ -12,7 +12,7 @@
       {{ broam_data_before | quote }}
       {{ broam_data | quote }}
       {{ broam_image | quote }}
-      {{ ('broam' if broam_container.exists and broam_container.container.State.Running else '') | quote }}
+      {{ ('broam' if broam_container.exists else '') | quote }}
   register: broam_copy
 
 - name: Report the copy of Broam's state
