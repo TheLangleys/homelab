@@ -25,7 +25,7 @@ UPSTREAM_HOST, UPSTREAM_PORT = os.environ["BRIDGE_UPSTREAM"].rsplit(":", 1)
 TARGET = re.compile(r"(?:[A-Za-z0-9._-]+|\[[0-9A-Fa-f:.]+\]):[0-9]{1,5}")
 MAX_HEAD = 16 * 1024
 TIMEOUT = 15
-DRAIN = 10
+IDLE = 10
 
 
 def answer(status, reason):
@@ -57,11 +57,42 @@ async def open_tunnel(target, context):
     return status, reader, writer
 
 
-async def copy(reader, writer):
+async def copy(reader, writer, progress):
     with contextlib.suppress(OSError):
         while data := await reader.read(64 * 1024):
             writer.write(data)
             await writer.drain()
+            progress.set()
+
+
+async def relay(reader, writer, up_reader, upstream):
+    progress = asyncio.Event()
+    tasks = [
+        asyncio.create_task(copy(reader, upstream, progress)),
+        asyncio.create_task(copy(up_reader, writer, progress)),
+    ]
+    try:
+        _, rest = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
+        # When one side ends, the other goes on for as long as its data moves. The end itself cannot be passed on to
+        # Xolotl alone, because asyncio's TLS streams close both ways at once.
+        while rest:
+            progress.clear()
+            _, rest = await asyncio.wait(rest, timeout=IDLE)
+            if not progress.is_set():
+                break
+    finally:
+        for task in tasks:
+            task.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)
+
+
+async def close(stream):
+    stream.close()
+    try:
+        await asyncio.wait_for(stream.wait_closed(), 5)
+    except (OSError, TimeoutError):
+        # Closing waits for buffered data, which a peer that stopped reading never takes.
+        stream.transport.abort()
 
 
 async def handle(reader, writer, context):
@@ -92,24 +123,13 @@ async def handle(reader, writer, context):
             writer.write(answer(502 if status == 407 else status, "Refused by Xolotl"))
             return
         writer.write(b"HTTP/1.1 200 Connection Established\r\n\r\n")
-        # When one side ends, the rest of the other side's data gets a short time to arrive. The end itself cannot be
-        # passed on to Xolotl alone, because asyncio's TLS streams close both ways at once.
-        tasks = [asyncio.create_task(copy(reader, upstream)), asyncio.create_task(copy(up_reader, writer))]
-        try:
-            await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
-            await asyncio.wait(tasks, timeout=DRAIN)
-        finally:
-            for task in tasks:
-                task.cancel()
-            await asyncio.gather(*tasks, return_exceptions=True)
+        await relay(reader, writer, up_reader, upstream)
     except OSError:
         pass
     finally:
         for stream in (upstream, writer):
             if stream is not None:
-                stream.close()
-                with contextlib.suppress(OSError, TimeoutError):
-                    await asyncio.wait_for(stream.wait_closed(), 5)
+                await close(stream)
 
 
 async def main():
