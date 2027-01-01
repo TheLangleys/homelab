@@ -21,3 +21,6 @@ xolotl_client_key_path: "xolotl/keys/devcontainer/{{ inventory_hostname_short }}
 # The bridge, on the host's loopback address only.
 xolotl_client_port: 18318
 xolotl_client_upstream: xolotl-proxy.internal:8318
+
+# Requested through the bridge after each deployment: the host that Xolotl captures for Antigravity.
+xolotl_client_check_url: https://daily-cloudcode-pa.googleapis.com/

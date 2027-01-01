@@ -21,6 +21,8 @@ services:
       PYTHONDONTWRITEBYTECODE: "1"
       SSL_CERT_FILE: /etc/ssl/certs/ca-certificates.crt
       XOLOTL_KEY_PATH: {{ xolotl_client_key_path }}
+      # An alias on network `local` alone, so the bridge does not listen on the overlay.
+      BRIDGE_LISTEN: bridge-local
       BRIDGE_PORT: "{{ xolotl_client_port }}"
       BRIDGE_UPSTREAM: {{ xolotl_client_upstream }}
       # Wyrwood's default contract checks for both variables.
@@ -44,8 +46,14 @@ services:
       start_period: 30s
       start_interval: 2s
     networks:
-      - homelab
+      # Carries the published port.
+      local:
+        aliases: [bridge-local]
+        gw_priority: 1
+      # Reaches Xolotl's forward proxy.
+      homelab:
 
 networks:
+  local:
   homelab:
     external: true

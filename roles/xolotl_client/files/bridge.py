@@ -19,11 +19,13 @@ _module = module_from_spec(spec_from_loader(_loader.name, _loader))
 _loader.exec_module(_module)
 read_key = _module.read_key
 
+LISTEN = os.environ["BRIDGE_LISTEN"]
 PORT = int(os.environ["BRIDGE_PORT"])
 UPSTREAM_HOST, UPSTREAM_PORT = os.environ["BRIDGE_UPSTREAM"].rsplit(":", 1)
 TARGET = re.compile(r"(?:[A-Za-z0-9._-]+|\[[0-9A-Fa-f:.]+\]):[0-9]{1,5}")
 MAX_HEAD = 16 * 1024
 TIMEOUT = 15
+DRAIN = 10
 
 
 def answer(status, reason):
@@ -90,13 +92,16 @@ async def handle(reader, writer, context):
             writer.write(answer(502 if status == 407 else status, "Refused by Xolotl"))
             return
         writer.write(b"HTTP/1.1 200 Connection Established\r\n\r\n")
-        # TLS runs inside the tunnel, so when one side ends, the connection is over.
+        # When one side ends, the rest of the other side's data gets a short time to arrive. The end itself cannot be
+        # passed on to Xolotl alone, because asyncio's TLS streams close both ways at once.
         tasks = [asyncio.create_task(copy(reader, upstream)), asyncio.create_task(copy(up_reader, writer))]
         try:
             await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
+            await asyncio.wait(tasks, timeout=DRAIN)
         finally:
             for task in tasks:
                 task.cancel()
+            await asyncio.gather(*tasks, return_exceptions=True)
     except OSError:
         pass
     finally:
@@ -109,14 +114,14 @@ async def handle(reader, writer, context):
 
 async def main():
     context = ssl.create_default_context()
-    # All addresses of the container; Compose publishes the port on the host's loopback address only.
+    # Only the address on the project's own network. On the overlay, any container could use the bridge without a key.
     server = await asyncio.start_server(
-        lambda reader, writer: handle(reader, writer, context), "0.0.0.0", PORT, limit=MAX_HEAD
+        lambda reader, writer: handle(reader, writer, context), LISTEN, PORT, limit=MAX_HEAD
     )
     stop = asyncio.Event()
     for name in (signal.SIGINT, signal.SIGTERM):
         asyncio.get_running_loop().add_signal_handler(name, stop.set)
-    print(f"listening on port {PORT}, for {UPSTREAM_HOST}:{UPSTREAM_PORT}", flush=True)
+    print(f"listening on {server.sockets[0].getsockname()[0]}:{PORT}, for {UPSTREAM_HOST}:{UPSTREAM_PORT}", flush=True)
     await stop.wait()
     server.close()
 
