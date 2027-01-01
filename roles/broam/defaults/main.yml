@@ -1,8 +1,6 @@
 ---
 broam_dir: /opt/docker/broam
 broam_data: /srv/broam-0.2
-# The state of Broam 0.1, which 0.2 gets a copy of before its first start (tasks/copy.yml) and never changes.
-broam_data_before: /srv/broam
 # Copies of Broam's state, made before its image changes (tasks/backup.yml). The newest are kept.
 broam_backup_dir: /srv/broam-backups
 broam_backup_keep: 3

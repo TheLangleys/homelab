@@ -471,7 +471,7 @@ sudo mkdir /srv/broam-0.2
 sudo tar --extract --gzip --acls --xattrs --numeric-owner --file /srv/broam-backups/<archive> --directory /srv/broam-0.2
 ```
 
-**From 0.1 to 0.2.** Broam 0.2 converts its databases at its first start, and 0.1 refuses them from then on. So Apply gives it a copy: it stops Broam 0.1, copies `/srv/broam` to `/srv/broam-0.2`, [checks the copy](https://wyrd.foo/docs/broam/update-from-0-1) and starts 0.2 on it. When the copy or its check fails, Apply starts 0.1 again on its own state and stops there. `/srv/broam` stays as 0.1 left it, with the log of its container beside it in `/srv/broam-<time>.log`. To go back, merge a revert of the change that brought 0.2: nothing has to be restored, and what people set since then stays in `/srv/broam-0.2`. Before you go to 0.2 again, move `/srv/broam-0.2` away: Apply does not use a copy when `/srv/broam` changed after it was made, which it knows from `/srv/broam-0.2.copied-from`. Archives named `before-0.1.x` hold the state of 0.1 and belong in `/srv/broam`. Once nobody wants to go back, delete `/srv/broam` and take `tasks/copy.yml` out of the role.
+Archives named `before-0.1.x` hold state of Broam 0.1. 0.2 converts its databases at the first start, and 0.1 refuses them from then on.
 
 ## Seek
 
