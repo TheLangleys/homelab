@@ -1,0 +1,51 @@
+# Managed by Ansible (homelab repo, role xolotl_client).
+# Wyrwood binds its sockets to this project and service name (xolotl-client/xolotl-client).
+name: xolotl-client
+
+services:
+  xolotl-client:
+    image: {{ xolotl_client_image }}
+    container_name: xolotl-client
+    restart: unless-stopped
+    init: true
+    user: "{{ xolotl_client_uid }}:{{ xolotl_client_gid }}"
+    command: [python3, /opt/xolotl-client/bridge.py]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    labels:
+      # The bridge loads its code at startup. Recreate the container when it changes.
+      foo.wyrd.xolotl-client-code: "{{ (lookup('ansible.builtin.file', 'bridge.py') ~ lookup('ansible.builtin.file', 'xolotl-api-key')) | hash('sha256') }}"
+    environment:
+      PATH: /opt/xolotl-client:/usr/local/bin:/usr/bin:/bin
+      PYTHONDONTWRITEBYTECODE: "1"
+      SSL_CERT_FILE: /etc/ssl/certs/ca-certificates.crt
+      XOLOTL_KEY_PATH: {{ xolotl_client_key_path }}
+      BRIDGE_PORT: "{{ xolotl_client_port }}"
+      BRIDGE_UPSTREAM: {{ xolotl_client_upstream }}
+      # Wyrwood's default contract checks for both variables.
+      SSH_AUTH_SOCK: /run/wyrwood/ssh-agent.sock
+      VAULT_ADDR: unix:///run/wyrwood/vault.sock
+    ports:
+      - "127.0.0.1:{{ xolotl_client_port }}:{{ xolotl_client_port }}"
+    volumes:
+      # A directory, not the files: Ansible replaces a file, and a file mount would keep the old one.
+      - ./bin:/opt/xolotl-client:ro
+      # The host bundle, which includes the homelab root.
+      - /etc/ssl/certs/ca-certificates.crt:/etc/ssl/certs/ca-certificates.crt:ro
+      - type: bind
+        source: {{ xolotl_client_wyrwood_dir }}
+        target: /run/wyrwood
+        bind: { create_host_path: false }
+    healthcheck:
+      test: [CMD, xolotl-api-key, --check]
+      interval: 1m
+      timeout: 15s
+      start_period: 30s
+      start_interval: 2s
+    networks:
+      - homelab
+
+networks:
+  homelab:
+    external: true

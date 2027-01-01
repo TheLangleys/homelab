@@ -1,0 +1,48 @@
+#!/usr/local/bin/python3
+"""Print this host's Xolotl client key, read from OpenBao through the Wyrwood socket."""
+
+import http.client
+import json
+import os
+import socket
+import sys
+
+SOCKET = "/run/wyrwood/vault.sock"
+TIMEOUT = 10
+
+
+class UnixConnection(http.client.HTTPConnection):
+    def connect(self):
+        self.sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        self.sock.settimeout(self.timeout)
+        self.sock.connect(SOCKET)
+
+
+def read_key():
+    """Return the key. Errors name the cause and never hold the response body."""
+    connection = UnixConnection("localhost", timeout=TIMEOUT)
+    try:
+        connection.request("GET", "/v1/kv/data/" + os.environ["XOLOTL_KEY_PATH"])
+        response = connection.getresponse()
+        body = response.read()
+    finally:
+        connection.close()
+    if response.status != 200:
+        raise RuntimeError(f"OpenBao answered {response.status} for the Xolotl key")
+    try:
+        key = json.loads(body)["data"]["data"]["api_key"]
+    except (ValueError, KeyError, TypeError):
+        raise RuntimeError("the Xolotl secret has no api_key field") from None
+    if not isinstance(key, str) or not key or not key.isascii() or not key.isprintable():
+        raise RuntimeError("the Xolotl key is empty or malformed")
+    return key
+
+
+if __name__ == "__main__":
+    try:
+        value = read_key()
+    except (OSError, http.client.HTTPException, RuntimeError) as error:
+        sys.exit(f"xolotl-api-key: {error}")
+    # `--check` is the container's health check, whose output Docker keeps.
+    if sys.argv[1:] != ["--check"]:
+        print(value)
