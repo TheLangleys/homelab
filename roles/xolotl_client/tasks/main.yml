@@ -54,3 +54,21 @@
         wait_timeout: 60
       # A preview has only pretended to create the project directory on a first run.
       when: not (ansible_check_mode and xolotl_client_dirs is changed)
+
+    # The health check covers only the key. This goes the way Antigravity does: the published port, the key's `egress`
+    # scope, Xolotl's forward proxy, and a certificate that this host trusts. Any answer from the far end will do.
+    - name: Check the way through the bridge to Xolotl's forward proxy
+      ansible.builtin.uri:
+        url: "{{ xolotl_client_check_url }}"
+        method: HEAD
+        follow_redirects: none
+        timeout: 20
+      environment:
+        https_proxy: "http://127.0.0.1:{{ xolotl_client_port }}"
+        no_proxy: ""
+      register: xolotl_client_check
+      until: xolotl_client_check.status | default(-1) > 0
+      failed_when: xolotl_client_check.status | default(-1) <= 0
+      retries: 5
+      delay: 3
+      when: not ansible_check_mode
