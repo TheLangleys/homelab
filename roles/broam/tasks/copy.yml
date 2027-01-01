@@ -1,0 +1,20 @@
+---
+# Broam 0.2 converts its databases at its first start, and 0.1 refuses them from then on. So 0.2 gets a copy, and the
+# state of 0.1 stays as it is, for the way back (docs/external.md). Broam is stopped from the copy until 0.2 starts.
+- name: Pull the Broam image while the old version runs
+  ansible.builtin.command: docker pull --quiet {{ broam_image | quote }}
+  changed_when: false
+
+- name: Stop Broam, copy its state and check the copy
+  ansible.builtin.script:
+    cmd: >-
+      copy-state.sh
+      {{ broam_data_before | quote }}
+      {{ broam_data | quote }}
+      {{ broam_image | quote }}
+      {{ ('broam' if broam_container.exists and broam_container.container.State.Running else '') | quote }}
+  register: broam_copy
+
+- name: Report the copy of Broam's state
+  ansible.builtin.debug:
+    msg: "{{ broam_copy.stdout_lines }}"

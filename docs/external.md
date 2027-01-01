@@ -435,7 +435,7 @@ Docker probes `http://127.0.0.1:23233/metrics` inside the container, and Compose
 
 ## Broam
 
-[Broam](https://wyrd.foo/docs/broam/) divides the weekly limits of the AI subscriptions into budgets and holds work whose budget is used up. It runs on `wtr-pro.internal` behind Caddy at `https://broam.internal`. Role `broam` manages its Compose project under `/opt/docker/broam` and mounts `/srv/broam` as `/data` (owned `10001:10001`, mode `0700`) for its SQLite databases. Budgets, workspaces and people are data there, set on the Budget page of T3 Code Desktop and not in this repository.
+[Broam](https://wyrd.foo/docs/broam/) divides the weekly limits of the AI subscriptions into budgets and holds work whose budget is used up. It runs on `wtr-pro.internal` behind Caddy at `https://broam.internal`. Role `broam` manages its Compose project under `/opt/docker/broam` and mounts `/srv/broam-0.2` as `/data` (owned `10001:10001`, mode `0700`) for its SQLite databases. Budgets, workspaces and people are data there, set on Broam's pages in T3 Code Desktop and not in this repository.
 
 Broam has no sign-in: it takes changes only from calls that Kiroshi signs, and questions only with a workspace's token. A new workspace joins with the hash of its Xolotl client key and a T3 Code pairing code. So Caddy answers only the addresses in `broam_clients`: the workspace hosts and `wtr-pro`, where Kiroshi's Controller runs. It gives 403 to every other address. Containers on the `homelab` overlay can also reach Broam directly, over HTTP on port 8420, as they can every service there. Give a new workspace host its address in `menagerie_controller_agent_hosts`, which `broam_clients` follows.
 
@@ -458,18 +458,20 @@ path "kv/data/homelab/nats/broam" {
 
 After Apply upgrades Broam, bring the workspace hooks and the Kiroshi plugin to the same version as the image. For managed workspaces, update `broam_hook_version` in [workspace-ansible](https://github.com/TheLangleys/workspace-ansible/blob/main/docs/broam.md#upgrading-the-hook) and roll it out with a rebuild or `ansible-sync`. For standalone workspaces, follow the [Broam update guide](https://wyrd.foo/docs/broam/setup#updating-broam).
 
-Before updating the plugin from the Controller's **Plugins** page, confirm that Kiroshi runs 0.7.0 or later. The Broam 0.1.3 plugin works with the 0.1.4 server and hook while the Controller upgrade is pending. See the [Broam 0.1.4 release notes](https://github.com/wyrd-company/broam/releases/tag/0.1.4).
+Before updating the plugin from the Controller's **Plugins** page, confirm that Kiroshi runs 0.7.0 or later. Update the plugin to 0.2 right after Apply: until both are updated, Broam's pages say which of the two is left.
 
-To turn Broam off, run `sudo docker stop broam` on `wtr-pro`. Within 15 seconds Xolotl lets go of every conversation that was on hold, and nothing new is held. The next Apply starts it again. To keep it off, take `wtr-pro.internal` out of the `broam` group in [`inventory/hosts.yml`](../inventory/hosts.yml), then run `sudo docker compose --project-directory /opt/docker/broam down`. `/srv/broam` stays. To remove Broam for good, also revoke the key `budget/broam` in Xolotl and remove the Wyrwood binding.
+To turn Broam off, run `sudo docker stop broam` on `wtr-pro`. Within 15 seconds Xolotl lets go of every conversation that was on hold, and nothing new is held. The next Apply starts it again. To keep it off, take `wtr-pro.internal` out of the `broam` group in [`inventory/hosts.yml`](../inventory/hosts.yml), then run `sudo docker compose --project-directory /opt/docker/broam down`. `/srv/broam-0.2` stays. To remove Broam for good, also revoke the key `budget/broam` in Xolotl and remove the Wyrwood binding.
 
-Before Apply changes the image, it stops the container, archives `/srv/broam` into `/srv/broam-backups` (root only, the three newest kept) and starts the old container again. The archives are on the same disk as the state, so they cover a bad upgrade and not a lost disk. An earlier Broam refuses a database that a later one changed. To go back, on `wtr-pro` stop the container and restore the archive the Apply log names (`Broam state backed up to ...`), then merge a revert of the upgrade, with nothing merged in between: any Apply before the revert starts the newer version again. What people set since the upgrade is lost, and Broam measures the current week again from Xolotl.
+Before Apply changes the image, it stops the container, archives `/srv/broam-0.2` into `/srv/broam-backups` (root only, the three newest kept) and starts the old container again. The archives are on the same disk as the state, so they cover a bad upgrade and not a lost disk. An earlier Broam refuses a database that a later one changed. To go back, on `wtr-pro` stop the container and restore the archive the Apply log names (`Broam state backed up to ...`), then merge a revert of the upgrade, with nothing merged in between: any Apply before the revert starts the newer version again. What people set since the upgrade is lost, and Broam measures the current week again from Xolotl.
 
 ```sh
 sudo docker stop broam
-sudo mv /srv/broam /srv/broam.failed
-sudo mkdir /srv/broam
-sudo tar --extract --gzip --acls --xattrs --numeric-owner --file /srv/broam-backups/<archive> --directory /srv/broam
+sudo mv /srv/broam-0.2 /srv/broam-0.2.failed
+sudo mkdir /srv/broam-0.2
+sudo tar --extract --gzip --acls --xattrs --numeric-owner --file /srv/broam-backups/<archive> --directory /srv/broam-0.2
 ```
+
+**From 0.1 to 0.2.** Broam 0.2 converts its databases at its first start, and 0.1 refuses them from then on. So Apply gives it a copy: it stops Broam 0.1, copies `/srv/broam` to `/srv/broam-0.2`, [checks the copy](https://wyrd.foo/docs/broam/update-from-0-1) and starts 0.2 on it. When the copy or its check fails, Apply starts 0.1 again on its own state and stops there. `/srv/broam` stays as 0.1 left it, with the log of its container beside it in `/srv/broam-<time>.log`. To go back, merge a revert of the change that brought 0.2: nothing has to be restored, and what people set since then stays in `/srv/broam-0.2`. Before you go to 0.2 again, move `/srv/broam-0.2` away. Apply refuses a copy that differs from `/srv/broam` while 0.1 runs. Archives named `before-0.1.x` hold the state of 0.1 and belong in `/srv/broam`. Once nobody wants to go back, delete `/srv/broam` and take `tasks/copy.yml` out of the role.
 
 ## Seek
 

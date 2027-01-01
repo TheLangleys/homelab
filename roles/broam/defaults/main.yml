@@ -1,10 +1,12 @@
 ---
 broam_dir: /opt/docker/broam
-broam_data: /srv/broam
+broam_data: /srv/broam-0.2
+# The state of Broam 0.1, which 0.2 gets a copy of before its first start (tasks/copy.yml) and never changes.
+broam_data_before: /srv/broam
 # Copies of Broam's state, made before its image changes (tasks/backup.yml). The newest are kept.
 broam_backup_dir: /srv/broam-backups
 broam_backup_keep: 3
-broam_image: ghcr.io/wyrd-company/broam:0.1.4@sha256:d9616b055cd32a51770275f79576582c9aa92aadd2d35743783aacc7ecb6d6b1
+broam_image: ghcr.io/wyrd-company/broam:0.2.0@sha256:2fb9af26c67dd4cd555d089da94587e1777c4ed615360b6e4bd130011e3dcbab
 broam_name: broam.internal
 
 # Broam has no sign-in of its own, so Caddy answers these client addresses alone. Containers on a host reach Caddy
