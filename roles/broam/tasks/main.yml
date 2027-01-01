@@ -37,6 +37,24 @@
         path: "{{ broam_data }}/broam.db"
       register: broam_state
 
+    - name: Check for the database of Broam 0.1
+      ansible.builtin.stat:
+        path: "{{ broam_data_before }}/broam.db"
+      register: broam_state_before
+
+    # Also when a copy is there but Broam runs on the old state, as after going back: then the copy can be old.
+    - name: Note whether Broam still has to move to a copy of its state
+      ansible.builtin.set_fact:
+        broam_moves: >-
+          {{ broam_state_before.stat.exists and (not broam_state.stat.exists or
+             broam_data_before in (broam_container.container.Mounts | default([]) | map(attribute='Source'))) }}
+
+    - name: Copy Broam's state before 0.2 starts on it
+      ansible.builtin.include_tasks: copy.yml
+      when:
+        - not ansible_check_mode
+        - broam_moves | bool
+
     # A newer Broam can change its database, and only a copy made before it starts goes back. Before the configuration
     # and compose file are written, so a failed backup leaves the old version on disk too.
     - name: Back up Broam's state before its image changes
@@ -44,6 +62,7 @@
       when:
         - not ansible_check_mode
         - broam_state.stat.exists
+        - not broam_moves | bool
         - not broam_container.exists or broam_container.container.Config.Image != broam_image
 
     - name: Write the Broam configuration
