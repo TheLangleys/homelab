@@ -5,7 +5,7 @@ wyrd_data: /srv/wyrd
 
 # The controller runs the same version as the agents (wyrwood_version, group_vars).
 # 0.8.0 needs Xolotl's ClickHouse tables at schema 2 (role clickhouse) before it starts.
-wyrd_xolotl_image: ghcr.io/wyrd-company/xolotl:0.9.6@sha256:3b18efc0f947d208d00d267c62f1b61724c3c5c0ca91996187c0ad222297f296
+wyrd_xolotl_image: ghcr.io/wyrd-company/xolotl:0.9.7@sha256:31da88a640b99b33bade17f1a34edf757f8bd9b4cccfd51661236d46a1673c50
 
 # Copies of the controller's state, made before its version changes (tasks/backup.yml). The newest are kept.
 wyrd_backup_dir: "{{ wyrd_data }}/wyrwood/backups"
